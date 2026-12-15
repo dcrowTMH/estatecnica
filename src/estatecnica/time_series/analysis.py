@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from importlib.util import find_spec
+from numbers import Real
 from typing import Any, Dict, Optional
 
 import numpy as np
@@ -152,13 +153,37 @@ class TimeSeriesAnalyzer:
             "ax": ax,
         }
 
-    def stationary_test_adf(self, significance: float = 0.05):
-        """Run the Augmented Dickey-Fuller test on the series."""
-        return stationary_test_adf(self.ts, significance=significance)
+    def stationary_test_adf(
+        self,
+        ts: Optional[pd.Series | float] = None,
+        significance: float = 0.05,
+    ):
+        """Run the Augmented Dickey-Fuller test on the series.
+
+        Accept an optional series for legacy notebook calls. A positional
+        number retains the original meaning of a significance level.
+        """
+        if isinstance(ts, Real) and not isinstance(ts, bool):
+            if significance != 0.05:
+                raise TypeError("significance was provided both positionally and by keyword")
+            significance = float(ts)
+            ts = None
+        target = to_series(ts) if ts is not None else self.ts
+        return stationary_test_adf(target, significance=significance)
 
     def autocorrelation_ljung_box(self, lags: int = 10, return_df: bool = True):
         """Run the Ljung-Box autocorrelation test."""
         return autocorrelation_ljung_box(self.ts, lags=lags, return_df=return_df)
+
+    def autocorrelation_Ljung_box(
+        self,
+        ts: Optional[pd.Series] = None,
+        lags: int = 10,
+        return_df: bool = True,
+    ):
+        """Compatibility wrapper for the legacy Ljung-Box method name."""
+        target = to_series(ts) if ts is not None else self.ts
+        return autocorrelation_ljung_box(target, lags=lags, return_df=return_df)
 
     def suggest_arima_orders(
         self,
@@ -229,13 +254,17 @@ class TimeSeriesAnalyzer:
         """Decompose the series into trend, seasonal, and residual components."""
         _, _, seasonal_decompose = _require_statsmodels()
         decomposition = seasonal_decompose(self.ts.dropna(), model=model, period=period)
-        seasonal_strength = np.var(decomposition.seasonal) / np.var(
-            decomposition.seasonal + decomposition.resid
+        seasonal_variance = np.var(decomposition.seasonal)
+        combined_variance = np.var(decomposition.seasonal + decomposition.resid)
+        seasonal_strength = (
+            0.0
+            if combined_variance == 0.0
+            else float(seasonal_variance / combined_variance)
         )
         axes = seasonal_decomposition_plot(decomposition, show=show) if show else None
         return {
             "decomposition": decomposition,
-            "seasonal_strength": float(seasonal_strength),
+            "seasonal_strength": seasonal_strength,
             "axes": axes,
         }
 

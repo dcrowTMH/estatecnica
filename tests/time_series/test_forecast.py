@@ -85,7 +85,7 @@ class TimeSeriesForecastTests(unittest.TestCase):
             name="value",
         )
         forecaster = TimeSeriesForecaster(series)
-        X, dp = forecaster.fourier_features(freq="M", order=2)
+        X, dp = forecaster.fourier_features(freq="ME", order=2)
 
         result = fourier_features_forecast(X, forecaster.ts, dp, future_steps=3)
 
