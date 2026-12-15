@@ -5,5 +5,10 @@ __pycache__
 .DS_Store
 .env
 AGENTS.md
-docs/
+docs/*
+!docs/specs/
+docs/specs/*
+!docs/specs/repo-structure-spec.md
+!docs/specs/tabular-modeling-spec.md
+!docs/specs/tabular-notebook-agent-guide.md
 *.egg-info/

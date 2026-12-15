@@ -1,15 +1,17 @@
 # estatecnica
 
 This repository is my statistical analysis toolkit for exploring data, testing ideas,
-and building reusable helpers for future work. It currently focuses on statistical
-tests, time-series analysis, simulation, and lightweight forecasting workflows.
+and building reusable helpers for future work. It currently covers statistical
+tests, time-series analysis, simulation, lightweight forecasting, classification,
+and clustering workflows.
 
 The codebase is being refactored from notebook-oriented exploration into a cleaner
 package structure so the utilities are easier to maintain, extend, and reuse.
 
-`time_series` is the established library domain. `tabular` currently provides a
-one-sample t-test simulation helper; `categorical` and `core` are reserved for
-future reusable code. The statistics notebooks still contain exploratory work.
+`time_series` provides analysis and forecasting helpers. `tabular` provides a
+one-sample t-test simulation and classification and clustering workflows.
+`categorical` and `core` are reserved for future reusable code. The statistics
+notebooks still contain exploratory work.
 
 The notebooks are mainly used as showcase material and as reminders of how the
 features should be used.
@@ -17,8 +19,13 @@ features should be used.
 Notebook layout:
 
 - `notebooks/showcase/time_series/` for time-series walkthroughs
+- `notebooks/showcase/tabular/` for classification and clustering walkthroughs
 - `notebooks/showcase/statistics/` for statistical testing examples
 - `notebooks/experiments/` for exploratory work
+
+The [tabular modeling spec](docs/specs/tabular-modeling-spec.md) describes the
+model API. The [notebook authoring guide](docs/specs/tabular-notebook-agent-guide.md)
+provides code patterns for people and AI agents writing new Jupyter examples.
 
 ## Environment
 
@@ -51,6 +58,56 @@ estimated_power = results["Reject Null"].mean()
 
 The helper draws normal samples, performs a two-sided t-test for each sample,
 and returns a DataFrame. The default significance level is 0.05.
+
+## Classification and Clustering Quick Start
+
+```python
+from estatecnica.tabular import (
+    classification_metrics,
+    compare_classifiers,
+    kmeans_cluster_summary,
+    make_hard_margin_svm,
+    make_knn_classifier,
+    make_kmeans,
+    make_logistic_classifier,
+    make_svm_classifier,
+)
+
+# X_train and X_test contain numeric, finite features; y_train has class labels.
+hard = make_hard_margin_svm(kernel="rbf").fit(X_train, y_train)
+soft = make_svm_classifier(C=1.0).fit(X_train, y_train)
+knn = make_knn_classifier(n_neighbors=5).fit(X_train, y_train)
+logistic = make_logistic_classifier().fit(X_train, y_train)
+summary = classification_metrics(y_test, knn.predict(X_test))
+
+clusters = make_kmeans(n_clusters=3, random_state=42).fit(X_train)
+cluster_labels = clusters.predict(X_train)
+cluster_profile = kmeans_cluster_summary(clusters, X_train)
+```
+
+Model builders return scikit-learn pipelines. Scaling is fitted inside each
+pipeline. Hard-margin SVM solves the linear or RBF dual with no `C` or slack
+variables. Multiclass predictions use one-versus-one binary models; each class
+pair must be separable in the chosen kernel feature space. The numerical solver
+checks training margins to a documented tolerance and raises `ValueError` if
+fitting cannot satisfy them. The dense kernel matrix suits small datasets.
+
+`knn_neighbor_scores` returns stratified cross-validation scores for candidate
+neighbor counts; use training data only and reserve a test set for final
+evaluation. `kmeans_cluster_scores` returns inertia and silhouette scores for
+candidate cluster counts. The optional plots live in `estatecnica.tabular.plotting`.
+Silhouette is undefined for one cluster or one cluster per observation. K-means
+centers are in standardized units by default; use the pipeline's scaler to
+convert them back to original units.
+
+`compare_classifiers` returns training-set cross-validation scores for a named
+set of models and reports failed fits explicitly. Logistic regression provides
+class probabilities; `binary_probability_metrics` evaluates those probabilities,
+while `binary_threshold_scores` shows how binary label metrics change with the
+positive-class threshold. Select a threshold using training or validation data,
+then evaluate once on a held-out test set. The
+`notebooks/showcase/tabular/classification_evaluation.ipynb` example demonstrates
+the full workflow, including scikit-learn parameter search and threshold tuning.
 
 ## Time-Series Quick Start
 
