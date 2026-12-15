@@ -1,13 +1,9 @@
-import sys
 import unittest
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
-
-from estatecnica.time_series.simulation import (  # noqa: E402
+from estatecnica.time_series.simulation import (
     ARIMASimulator,
     generate_arima_dataframe,
     generate_arima_values,

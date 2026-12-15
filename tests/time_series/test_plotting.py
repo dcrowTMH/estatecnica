@@ -1,12 +1,8 @@
-import sys
 import unittest
-from pathlib import Path
 
 import pandas as pd
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
-
-from estatecnica.time_series import plotting  # noqa: E402
+from estatecnica.time_series import plotting
 
 
 class TimeSeriesPlottingTests(unittest.TestCase):

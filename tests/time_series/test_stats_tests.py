@@ -1,14 +1,10 @@
-import sys
 import unittest
 from importlib.util import find_spec
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
-
-from estatecnica.time_series.stats_tests import (  # noqa: E402
+from estatecnica.time_series.stats_tests import (
     autocorrelation_ljung_box,
     format_adf_result,
     stationary_test_adf,

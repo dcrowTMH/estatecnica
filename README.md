@@ -7,6 +7,10 @@ tests, time-series analysis, simulation, and lightweight forecasting workflows.
 The codebase is being refactored from notebook-oriented exploration into a cleaner
 package structure so the utilities are easier to maintain, extend, and reuse.
 
+`time_series` is the established library domain. `tabular` currently provides a
+one-sample t-test simulation helper; `categorical` and `core` are reserved for
+future reusable code. The statistics notebooks still contain exploratory work.
+
 The notebooks are mainly used as showcase material and as reminders of how the
 features should be used.
 
@@ -19,16 +23,34 @@ Notebook layout:
 ## Environment
 
 This repository uses `uv` for dependency and environment management.
+`pyproject.toml` declares dependencies, and `uv.lock` records the resolved
+environment. Install from these files with `uv sync`.
 
 Common commands:
 
 ```bash
 uv sync
 uv run jupyter lab
-uv run python -m unittest tests.time_series.test_transforms
-uv run python -m unittest tests.time_series.test_forecast
-uv run python -m unittest tests.time_series.test_analysis
+uv run python -m unittest discover -s tests -v
 ```
+
+## Tabular Statistics Example
+
+```python
+from estatecnica.tabular import simulate_one_sample_ttest
+
+results = simulate_one_sample_ttest(
+    sample_size=30,
+    population_mean=0,
+    sample_mean=2,
+    n_simulations=1000,
+    seed=42,
+)
+estimated_power = results["Reject Null"].mean()
+```
+
+The helper draws normal samples, performs a two-sided t-test for each sample,
+and returns a DataFrame. The default significance level is 0.05.
 
 ## Time-Series Quick Start
 
