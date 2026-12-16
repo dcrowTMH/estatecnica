@@ -33,6 +33,25 @@ def _check_labels(X, y):
     return counts
 
 
+def _validation_folds(X, y, cv=5, groups=None, random_state=42):
+    """Materialize reusable fold indices for integer or caller-supplied CV."""
+    _check_labels(X, y)
+    if groups is not None and len(groups) != len(X):
+        raise ValueError("groups must contain one value for each row of X")
+    if isinstance(cv, int):
+        if groups is not None:
+            raise ValueError("groups require a group-aware CV splitter")
+        splitter = stratified_folds(X, y, cv=cv, random_state=random_state)
+    elif hasattr(cv, "split"):
+        splitter = cv
+    else:
+        raise ValueError("cv must be an integer or a splitter with a split method")
+    folds = list(splitter.split(X, y, groups))
+    if len(folds) < 2:
+        raise ValueError("cv must produce at least two folds")
+    return folds
+
+
 def stratified_folds(X, y, cv: int = 5, random_state: int = 42):
     """Return shuffled stratified folds after checking class counts."""
     if not isinstance(cv, int) or isinstance(cv, bool) or cv < 2:
@@ -74,17 +93,19 @@ def split_classification_data(
     )
 
 
-def cross_validate_classifier(model, X, y, cv: int = 5, random_state: int = 42) -> pd.DataFrame:
-    """Return balanced accuracy and macro F1 for each training-data fold."""
-    folds = stratified_folds(X, y, cv=cv, random_state=random_state)
-    sizes = [(len(train), len(validation)) for train, validation in folds.split(X, y)]
+def cross_validate_classifier(
+    model, X, y, cv=5, random_state: int = 42, groups=None
+) -> pd.DataFrame:
+    """Return balanced accuracy, macro F1, and sample counts per fold."""
+    folds = _validation_folds(X, y, cv=cv, groups=groups, random_state=random_state)
+    sizes = [(len(train), len(validation)) for train, validation in folds]
     scores = cross_validate(
         model, X, y, cv=folds,
         scoring={"balanced_accuracy": "balanced_accuracy", "macro_f1": "f1_macro"},
         error_score="raise",
     )
     return pd.DataFrame({
-        "fold": np.arange(1, cv + 1),
+        "fold": np.arange(1, len(folds) + 1),
         "n_train": [train for train, _ in sizes],
         "n_validation": [validation for _, validation in sizes],
         "balanced_accuracy": scores["test_balanced_accuracy"],

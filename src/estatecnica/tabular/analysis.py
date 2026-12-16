@@ -20,7 +20,7 @@ from sklearn.model_selection import cross_validate
 
 from .classification import make_knn_classifier
 from .clustering import make_kmeans
-from .validation import stratified_folds
+from .validation import _validation_folds
 
 
 def classification_metrics(y_true, y_pred) -> Dict[str, Any]:
@@ -105,16 +105,16 @@ def binary_threshold_scores(
 
 
 def compare_classifiers(
-    models: Mapping[str, Any], X, y, cv: int = 5
+    models: Mapping[str, Any], X, y, cv=5, groups=None
 ) -> pd.DataFrame:
-    """Compare classifiers with stratified cross-validation on training data.
+    """Compare classifiers with stratified or supplied CV on training data.
 
     A model that cannot fit a fold has a failed row with its error instead of
     an invented score. Keep a separate test set for final evaluation.
     """
     if not models:
         raise ValueError("models must contain at least one named estimator")
-    folds = stratified_folds(X, y, cv=cv)
+    folds = _validation_folds(X, y, cv=cv, groups=groups)
     rows = []
     for name, model in models.items():
         row = {"model": name, "status": "ok", "error": None}
@@ -144,11 +144,12 @@ def knn_neighbor_scores(
     X,
     y,
     neighbors: Iterable[int],
-    cv: int = 5,
+    cv=5,
     scoring: str = "balanced_accuracy",
     weights: str = "uniform",
+    groups=None,
 ) -> pd.DataFrame:
-    """Score KNN neighbor counts using stratified cross-validation.
+    """Score KNN neighbor counts using stratified or supplied CV.
 
     Supply training data only; reserve a separate test set for final evaluation.
     Scaling is fitted independently inside every cross-validation fold.
@@ -156,9 +157,8 @@ def knn_neighbor_scores(
     counts = list(neighbors)
     if not counts:
         raise ValueError("neighbors must contain at least one candidate")
-    folds = stratified_folds(X, y, cv=cv)
-    targets = np.asarray(y)
-    min_train_size = len(targets) - int(np.ceil(len(targets) / cv))
+    folds = _validation_folds(X, y, cv=cv, groups=groups)
+    min_train_size = min(len(train) for train, _ in folds)
     rows = []
     for count in counts:
         model = make_knn_classifier(n_neighbors=count, weights=weights)

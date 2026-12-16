@@ -3,10 +3,13 @@ import unittest
 import numpy as np
 import pandas as pd
 from sklearn.datasets import make_classification
+from sklearn.model_selection import GroupKFold
 
 from estatecnica.tabular import (
     compare_classifiers_on_validation,
+    compare_classifiers,
     cross_validate_classifier,
+    knn_neighbor_scores,
     make_knn_classifier,
     make_logistic_classifier,
     split_classification_data,
@@ -59,6 +62,10 @@ class ValidationTests(unittest.TestCase):
         self.assertFalse(hasattr(model, "classes_"))
         self.assertTrue(comparison.balanced_accuracy.between(0, 1).all())
 
+    def test_folds_reject_undersized_class(self):
+        with self.assertRaisesRegex(ValueError, "at least cv"):
+            stratified_folds(np.zeros((6, 2)), [0, 0, 0, 0, 1, 1], cv=3)
+
     def test_pandas_indices_must_align(self):
         shifted = self.y.copy()
         shifted.index = shifted.index + 1
@@ -67,9 +74,27 @@ class ValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "indices must match"):
             cross_validate_classifier(make_logistic_classifier(), self.X, shifted)
 
-    def test_folds_reject_undersized_class(self):
-        with self.assertRaisesRegex(ValueError, "at least cv"):
-            stratified_folds(np.zeros((6, 2)), [0, 0, 0, 0, 1, 1], cv=3)
+    def test_custom_group_folds_and_scoring(self):
+        groups = np.repeat(np.arange(30), 4)
+        splitter = GroupKFold(n_splits=3)
+        scores = cross_validate_classifier(
+            make_logistic_classifier(), self.X, self.y, cv=splitter,
+            groups=groups,
+        )
+        self.assertIn("balanced_accuracy", scores.columns)
+        self.assertTrue(scores.balanced_accuracy.between(0, 1).all())
+        comparison = compare_classifiers(
+            {"logistic": make_logistic_classifier()}, self.X, self.y,
+            cv=splitter, groups=groups,
+        )
+        self.assertEqual(comparison.loc[0, "status"], "ok")
+        self.assertIn("balanced_accuracy_mean", comparison.columns)
+        neighbor_scores = knn_neighbor_scores(
+            self.X, self.y, [3], cv=splitter, groups=groups
+        )
+        self.assertEqual(len(neighbor_scores), 1)
+        with self.assertRaisesRegex(ValueError, "group-aware"):
+            cross_validate_classifier(make_logistic_classifier(), self.X, self.y, groups=groups)
 
 
 if __name__ == "__main__":

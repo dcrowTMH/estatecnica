@@ -120,6 +120,14 @@ With less data, use CV on the training portion for model selection and keep
 only a test set aside. These random splits assume independent rows; ordered
 time-series data needs chronological splitting.
 
+The CV helpers also accept a scikit-learn splitter as `cv`, an optional
+`groups` array for group-aware splitters. For example, pass
+`GroupKFold(n_splits=5)` with customer IDs as `groups` to keep each customer in
+one fold. The split helper checks that
+pandas feature and target indices match in the same order. The random split
+helper remains for independent classification rows; use a chronological split
+before passing time-ordered data to a suitable CV splitter.
+
 `estatecnica.tabular.plotting` also provides diagnostic graphics from already
 computed predictions and fitted clusters: a count or row-normalized confusion
 matrix, binary ROC and precision–recall curves, a probability calibration view,

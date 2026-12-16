@@ -127,6 +127,26 @@ chosen = clone(models[chosen_name]).fit(X_development, y_development)
 display(classification_metrics(split.y_test, chosen.predict(split.X_test)))
 ```
 
+For related observations, pass a group-aware scikit-learn splitter and matching
+group IDs to the CV helpers:
+
+```python
+from sklearn.model_selection import GroupKFold
+
+# Example: each of 60 observations belongs to one of 20 independent groups.
+groups = np.repeat(np.arange(20), 3)
+group_scores = cross_validate_classifier(
+    make_logistic_classifier(), X, y,
+    cv=GroupKFold(n_splits=3), groups=groups,
+)
+display(group_scores)
+```
+
+The group IDs above illustrate the API only when `X` has 60 rows. For ordered
+time data, sort rows first, hold out later observations chronologically, and
+pass an appropriate time splitter for CV. Do not use the random split helper
+for grouped or time-ordered rows.
+
 ## Model Comparison and Binary Probability Pattern
 
 The full example is `notebooks/showcase/tabular/classification_evaluation.ipynb`.
