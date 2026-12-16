@@ -90,7 +90,8 @@ not automatically select a cluster count.
 returns a `ClassificationSplit` with named training, optional validation, and
 test partitions. Sizes are fractions of the full dataset; pandas indices are
 preserved. All partitions are stratified. This assumes independent rows, not
-time-ordered or grouped observations. `stratified_folds(X, y, cv=5)` checks
+time-ordered or grouped observations. If both inputs are pandas objects, their
+indices must match in the same order. `stratified_folds(X, y, cv=5)` checks
 that each class can support the requested shuffled folds.
 
 `cross_validate_classifier(model, X_train, y_train, cv=5)` returns a row per

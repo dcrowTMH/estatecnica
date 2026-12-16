@@ -59,6 +59,14 @@ class ValidationTests(unittest.TestCase):
         self.assertFalse(hasattr(model, "classes_"))
         self.assertTrue(comparison.balanced_accuracy.between(0, 1).all())
 
+    def test_pandas_indices_must_align(self):
+        shifted = self.y.copy()
+        shifted.index = shifted.index + 1
+        with self.assertRaisesRegex(ValueError, "indices must match"):
+            split_classification_data(self.X, shifted)
+        with self.assertRaisesRegex(ValueError, "indices must match"):
+            cross_validate_classifier(make_logistic_classifier(), self.X, shifted)
+
     def test_folds_reject_undersized_class(self):
         with self.assertRaisesRegex(ValueError, "at least cv"):
             stratified_folds(np.zeros((6, 2)), [0, 0, 0, 0, 1, 1], cv=3)

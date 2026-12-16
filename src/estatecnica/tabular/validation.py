@@ -24,6 +24,9 @@ def _check_labels(X, y):
     labels = np.asarray(y)
     if labels.ndim != 1 or len(labels) != len(X):
         raise ValueError("y must contain one label for each row of X")
+    if isinstance(X, (pd.DataFrame, pd.Series)) and isinstance(y, pd.Series):
+        if not X.index.equals(y.index):
+            raise ValueError("X and y pandas indices must match in the same order")
     classes, counts = np.unique(labels, return_counts=True)
     if len(classes) < 2:
         raise ValueError("classification requires at least two classes")
