@@ -128,7 +128,7 @@ display(classification_metrics(split.y_test, chosen.predict(split.X_test)))
 ```
 
 For related observations, pass a group-aware scikit-learn splitter and matching
-group IDs to the CV helpers:
+group IDs to the CV helpers. A named scoring mapping determines result columns:
 
 ```python
 from sklearn.model_selection import GroupKFold
@@ -138,6 +138,7 @@ groups = np.repeat(np.arange(20), 3)
 group_scores = cross_validate_classifier(
     make_logistic_classifier(), X, y,
     cv=GroupKFold(n_splits=3), groups=groups,
+    scoring={"accuracy": "accuracy", "macro_f1": "f1_macro"},
 )
 display(group_scores)
 ```

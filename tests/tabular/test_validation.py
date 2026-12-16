@@ -79,16 +79,17 @@ class ValidationTests(unittest.TestCase):
         splitter = GroupKFold(n_splits=3)
         scores = cross_validate_classifier(
             make_logistic_classifier(), self.X, self.y, cv=splitter,
-            groups=groups,
+            groups=groups, scoring={"accuracy": "accuracy"},
         )
-        self.assertIn("balanced_accuracy", scores.columns)
-        self.assertTrue(scores.balanced_accuracy.between(0, 1).all())
+        self.assertEqual(scores.columns.tolist(),
+                         ["fold", "n_train", "n_validation", "accuracy"])
+        self.assertTrue(scores.accuracy.between(0, 1).all())
         comparison = compare_classifiers(
             {"logistic": make_logistic_classifier()}, self.X, self.y,
-            cv=splitter, groups=groups,
+            cv=splitter, groups=groups, scoring="accuracy",
         )
         self.assertEqual(comparison.loc[0, "status"], "ok")
-        self.assertIn("balanced_accuracy_mean", comparison.columns)
+        self.assertIn("accuracy_mean", comparison.columns)
         neighbor_scores = knn_neighbor_scores(
             self.X, self.y, [3], cv=splitter, groups=groups
         )

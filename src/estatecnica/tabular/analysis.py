@@ -20,7 +20,7 @@ from sklearn.model_selection import cross_validate
 
 from .classification import make_knn_classifier
 from .clustering import make_kmeans
-from .validation import _validation_folds
+from .validation import _scoring_map, _validation_folds
 
 
 def classification_metrics(y_true, y_pred) -> Dict[str, Any]:
@@ -105,7 +105,7 @@ def binary_threshold_scores(
 
 
 def compare_classifiers(
-    models: Mapping[str, Any], X, y, cv=5, groups=None
+    models: Mapping[str, Any], X, y, cv=5, scoring=None, groups=None
 ) -> pd.DataFrame:
     """Compare classifiers with stratified or supplied CV on training data.
 
@@ -115,6 +115,7 @@ def compare_classifiers(
     if not models:
         raise ValueError("models must contain at least one named estimator")
     folds = _validation_folds(X, y, cv=cv, groups=groups)
+    metrics = _scoring_map(scoring)
     rows = []
     for name, model in models.items():
         row = {"model": name, "status": "ok", "error": None}
@@ -124,16 +125,16 @@ def compare_classifiers(
                 X,
                 y,
                 cv=folds,
-                scoring={"balanced_accuracy": "balanced_accuracy", "macro_f1": "f1_macro"},
+                scoring=metrics,
                 error_score="raise",
             )
-            for metric in ("balanced_accuracy", "macro_f1"):
+            for metric in metrics:
                 values = scores[f"test_{metric}"]
                 row[f"{metric}_mean"] = float(values.mean())
                 row[f"{metric}_std"] = float(values.std())
         except (ValueError, RuntimeError) as exc:
             row.update(status="failed", error=str(exc).splitlines()[0])
-            for metric in ("balanced_accuracy", "macro_f1"):
+            for metric in metrics:
                 row[f"{metric}_mean"] = float("nan")
                 row[f"{metric}_std"] = float("nan")
         rows.append(row)

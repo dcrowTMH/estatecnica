@@ -97,12 +97,13 @@ that each class can support the requested shuffled folds.
 `cross_validate_classifier(model, X_train, y_train, cv=5)` returns a row per
 fold with training and validation counts, balanced accuracy, and macro F1.
 `cv` can also be a scikit-learn splitter; pass `groups` with a group-aware
-splitter to keep related rows together. Integer `cv` retains the default
-shuffled stratified folds and rejects
-`groups`, since those folds cannot protect group boundaries. The same `cv` and
-`groups` options apply to `compare_classifiers` and `knn_neighbor_scores`.
-Caller-supplied time splitters require data already sorted in the intended
-order, with classes present in each train fold.
+splitter to keep related rows together. `scoring` accepts a scorer name or a
+mapping from output column names to scikit-learn scorers. Integer `cv` retains
+the default shuffled stratified folds and rejects `groups`, since those folds
+cannot protect group boundaries. The same `cv` and `groups` options apply to
+`compare_classifiers` and `knn_neighbor_scores`; the comparison helper also
+accepts configurable `scoring`. Caller-supplied time splitters require data
+already sorted in the intended order, with classes present in each train fold.
 `compare_classifiers_on_validation(models, X_train, y_train, X_validation,
 y_validation)` fits clones of each candidate and returns validation metrics or
 an explicit failed row. Refit the selected model on combined training and

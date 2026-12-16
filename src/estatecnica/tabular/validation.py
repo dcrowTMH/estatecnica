@@ -52,6 +52,19 @@ def _validation_folds(X, y, cv=5, groups=None, random_state=42):
     return folds
 
 
+def _scoring_map(scoring):
+    """Normalize scikit-learn scoring names to stable output columns."""
+    if scoring is None:
+        return {"balanced_accuracy": "balanced_accuracy", "macro_f1": "f1_macro"}
+    if isinstance(scoring, str) and scoring:
+        return {scoring: scoring}
+    if isinstance(scoring, Mapping) and scoring and all(
+        isinstance(name, str) and name for name in scoring
+    ):
+        return dict(scoring)
+    raise ValueError("scoring must be a nonempty scorer name or named scorer mapping")
+
+
 def stratified_folds(X, y, cv: int = 5, random_state: int = 42):
     """Return shuffled stratified folds after checking class counts."""
     if not isinstance(cv, int) or isinstance(cv, bool) or cv < 2:
@@ -94,23 +107,24 @@ def split_classification_data(
 
 
 def cross_validate_classifier(
-    model, X, y, cv=5, random_state: int = 42, groups=None
+    model, X, y, cv=5, random_state: int = 42, scoring=None, groups=None
 ) -> pd.DataFrame:
-    """Return balanced accuracy, macro F1, and sample counts per fold."""
+    """Return named scores and sample counts for each training-data fold."""
     folds = _validation_folds(X, y, cv=cv, groups=groups, random_state=random_state)
+    metrics = _scoring_map(scoring)
     sizes = [(len(train), len(validation)) for train, validation in folds]
     scores = cross_validate(
         model, X, y, cv=folds,
-        scoring={"balanced_accuracy": "balanced_accuracy", "macro_f1": "f1_macro"},
+        scoring=metrics,
         error_score="raise",
     )
-    return pd.DataFrame({
+    columns = {
         "fold": np.arange(1, len(folds) + 1),
         "n_train": [train for train, _ in sizes],
         "n_validation": [validation for _, validation in sizes],
-        "balanced_accuracy": scores["test_balanced_accuracy"],
-        "macro_f1": scores["test_macro_f1"],
-    })
+    }
+    columns.update({name: scores[f"test_{name}"] for name in metrics})
+    return pd.DataFrame(columns)
 
 
 def compare_classifiers_on_validation(
