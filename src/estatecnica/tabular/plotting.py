@@ -3,8 +3,17 @@
 from typing import Optional, Tuple
 
 import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
 from matplotlib.axes import Axes
+from sklearn.calibration import CalibrationDisplay
+from sklearn.metrics import (
+    ConfusionMatrixDisplay,
+    PrecisionRecallDisplay,
+    RocCurveDisplay,
+    confusion_matrix,
+    silhouette_samples,
+)
 
 
 def plot_knn_neighbor_scores(
@@ -63,6 +72,227 @@ def plot_binary_threshold_scores(
     for metric in ("precision", "recall", "f1", "balanced_accuracy"):
         ax.plot(scores["threshold"], scores[metric], label=metric)
     ax.set(xlabel="Positive-class probability threshold", ylabel="Score", ylim=(0, 1.05))
+    ax.legend()
+    if show:
+        plt.show()
+    return ax
+
+
+def _binary_plot_inputs(y_true, scores, positive_label, probabilities=False):
+    labels = np.asarray(y_true)
+    values = np.asarray(scores, dtype=float)
+    if labels.ndim != 1 or values.ndim != 1 or len(labels) != len(values):
+        raise ValueError("labels and scores must be matching one-dimensional arrays")
+    classes = np.unique(labels)
+    if len(classes) != 2 or positive_label not in classes:
+        raise ValueError("y_true needs two classes including positive_label")
+    if not np.isfinite(values).all():
+        raise ValueError("scores must be finite")
+    if probabilities and ((values < 0) | (values > 1)).any():
+        raise ValueError("probabilities must be between 0 and 1")
+    return labels, values
+
+
+def plot_confusion_matrix(
+    y_true,
+    y_pred,
+    labels=None,
+    normalize: Optional[str] = None,
+    ax: Optional[Axes] = None,
+    show: bool = True,
+) -> Axes:
+    """Plot classification errors as counts or row-normalized rates.
+
+    ``normalize='true'`` divides each row by its true-class count.
+    This function uses supplied predictions and does not fit a model.
+    """
+    if normalize not in (None, "true"):
+        raise ValueError("normalize must be None or 'true'")
+    truth, predicted = np.asarray(y_true), np.asarray(y_pred)
+    if truth.ndim != 1 or predicted.ndim != 1 or len(truth) != len(predicted):
+        raise ValueError("y_true and y_pred must be matching one-dimensional arrays")
+    if len(truth) == 0:
+        raise ValueError("at least one observation is required")
+    display_labels = np.asarray(labels) if labels is not None else np.unique(
+        np.concatenate((truth, predicted))
+    )
+    matrix = confusion_matrix(truth, predicted, labels=display_labels, normalize=normalize)
+    if ax is None:
+        _, ax = plt.subplots()
+    ConfusionMatrixDisplay(matrix, display_labels=display_labels).plot(
+        ax=ax, colorbar=False, values_format=".2f" if normalize else "d"
+    )
+    if show:
+        plt.show()
+    return ax
+
+
+def plot_binary_roc_pr(
+    y_true,
+    positive_scores,
+    positive_label,
+    axes: Optional[Tuple[Axes, Axes]] = None,
+    show: bool = True,
+) -> Tuple[Axes, Axes]:
+    """Plot ROC and precision-recall curves from binary prediction scores.
+
+    Scores may be positive-class probabilities or decision scores. Supply
+    scores whose larger values mean more evidence for ``positive_label``.
+    """
+    labels, scores = _binary_plot_inputs(y_true, positive_scores, positive_label)
+    if axes is None:
+        _, axes = plt.subplots(1, 2, figsize=(10, 4))
+    RocCurveDisplay.from_predictions(
+        labels, scores, pos_label=positive_label, ax=axes[0]
+    )
+    PrecisionRecallDisplay.from_predictions(
+        labels, scores, pos_label=positive_label, ax=axes[1]
+    )
+    if show:
+        plt.show()
+    return axes
+
+
+def plot_binary_calibration(
+    y_true,
+    positive_probabilities,
+    positive_label,
+    n_bins: int = 10,
+    axes: Optional[Tuple[Axes, Axes]] = None,
+    show: bool = True,
+) -> Tuple[Axes, Axes]:
+    """Plot binary probability calibration and the score distribution."""
+    labels, probabilities = _binary_plot_inputs(
+        y_true, positive_probabilities, positive_label, probabilities=True
+    )
+    if not isinstance(n_bins, int) or isinstance(n_bins, bool) or n_bins < 2:
+        raise ValueError("n_bins must be an integer of at least 2")
+    if axes is None:
+        _, axes = plt.subplots(1, 2, figsize=(10, 4))
+    CalibrationDisplay.from_predictions(
+        labels == positive_label,
+        probabilities,
+        n_bins=n_bins,
+        ax=axes[0],
+    )
+    axes[0].plot([0, 1], [0, 1], linestyle="--", color="gray")
+    axes[1].hist(probabilities, bins=n_bins, range=(0, 1), edgecolor="black")
+    axes[1].set(xlabel="Predicted positive-class probability", ylabel="Observations")
+    if show:
+        plt.show()
+    return axes
+
+
+def plot_cluster_sizes(
+    summary: pd.DataFrame, ax: Optional[Axes] = None, show: bool = True
+) -> Axes:
+    """Plot cluster counts from ``kmeans_cluster_summary`` output."""
+    if not {"cluster", "size"}.issubset(summary.columns):
+        raise ValueError("summary must contain cluster and size columns")
+    if ax is None:
+        _, ax = plt.subplots()
+    ax.bar(summary["cluster"].astype(str), summary["size"])
+    ax.set(xlabel="Cluster", ylabel="Observations")
+    if show:
+        plt.show()
+    return ax
+
+
+def plot_cluster_silhouette(
+    model,
+    X,
+    max_samples: Optional[int] = None,
+    random_state: int = 42,
+    ax: Optional[Axes] = None,
+    show: bool = True,
+) -> Axes:
+    """Plot per-observation silhouette values for a fitted K-means pipeline.
+
+    Values use the pipeline's scaled feature space. ``max_samples`` explicitly
+    limits the O(n²) pairwise-distance computation and retains each cluster.
+    """
+    if not hasattr(model, "named_steps") or "kmeans" not in model.named_steps:
+        raise TypeError("model must be a fitted make_kmeans pipeline")
+    labels = np.asarray(model.predict(X))
+    n_samples = len(labels)
+    if max_samples is not None:
+        if not isinstance(max_samples, int) or isinstance(max_samples, bool) or max_samples < 3:
+            raise ValueError("max_samples must be an integer of at least 3")
+    unique_labels = np.unique(labels)
+    if not 2 <= len(unique_labels) < n_samples:
+        raise ValueError("silhouette requires between 2 and n_samples - 1 clusters")
+    indices = np.arange(n_samples)
+    if max_samples is not None and max_samples < n_samples:
+        if max_samples <= len(unique_labels):
+            raise ValueError("max_samples must exceed the number of clusters")
+        rng = np.random.default_rng(random_state)
+        required = np.array([rng.choice(indices[labels == label]) for label in unique_labels])
+        remaining = np.setdiff1d(indices, required)
+        extra = rng.choice(remaining, size=max_samples - len(required), replace=False)
+        indices = np.sort(np.concatenate((required, extra)))
+    if isinstance(X, pd.DataFrame):
+        sampled = X.iloc[indices]
+    else:
+        sampled = np.asarray(X)[indices]
+    scaler = model.named_steps["scaler"]
+    transformed = sampled if scaler == "passthrough" else scaler.transform(sampled)
+    selected_labels = labels[indices]
+    if len(unique_labels) >= len(indices):
+        raise ValueError("silhouette needs more observations than clusters")
+    values = silhouette_samples(transformed, selected_labels)
+    if ax is None:
+        _, ax = plt.subplots()
+    y_position = 0
+    for label in unique_labels:
+        cluster_values = np.sort(values[selected_labels == label])
+        positions = np.arange(y_position, y_position + len(cluster_values))
+        ax.fill_betweenx(positions, 0, cluster_values, alpha=0.7, label=f"Cluster {label}")
+        y_position += len(cluster_values) + 2
+    ax.axvline(float(np.mean(values)), color="black", linestyle="--", label="Mean")
+    ax.set(
+        xlabel="Silhouette value",
+        ylabel="Observations grouped by cluster",
+        title=f"Silhouette ({len(indices)} of {n_samples} observations)",
+    )
+    ax.legend()
+    if show:
+        plt.show()
+    return ax
+
+
+def plot_cluster_scatter(
+    X,
+    labels,
+    centers=None,
+    ax: Optional[Axes] = None,
+    show: bool = True,
+) -> Axes:
+    """Plot two selected original-unit features and their cluster labels.
+
+    Pass exactly two feature columns. Optional centers must use the same two
+    columns and be ordered by ascending cluster label.
+    """
+    features = np.asarray(X, dtype=float)
+    assignments = np.asarray(labels)
+    if features.ndim != 2 or features.shape[1] != 2:
+        raise ValueError("X must contain exactly two selected feature columns")
+    if assignments.ndim != 1 or len(assignments) != len(features):
+        raise ValueError("labels must contain one cluster per row of X")
+    if not np.isfinite(features).all():
+        raise ValueError("X must contain finite values")
+    unique_labels = np.unique(assignments)
+    if ax is None:
+        _, ax = plt.subplots()
+    for label in unique_labels:
+        rows = features[assignments == label]
+        ax.scatter(rows[:, 0], rows[:, 1], s=25, label=f"Cluster {label}")
+    if centers is not None:
+        points = np.asarray(centers, dtype=float)
+        if points.shape != (len(unique_labels), 2) or not np.isfinite(points).all():
+            raise ValueError("centers must have one finite two-feature row per cluster")
+        ax.scatter(points[:, 0], points[:, 1], marker="X", s=120, c="black", label="Centers")
+    names = list(X.columns) if isinstance(X, pd.DataFrame) else ["Feature 0", "Feature 1"]
+    ax.set(xlabel=names[0], ylabel=names[1])
     ax.legend()
     if show:
         plt.show()
