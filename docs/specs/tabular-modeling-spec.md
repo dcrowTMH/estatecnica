@@ -17,7 +17,8 @@ project dependencies.
 | `classification.py` | Binary hard-margin SVM estimator and model-building functions for multiclass hard-margin SVM, soft-margin SVM, KNN, and logistic regression. |
 | `clustering.py` | K-means pipeline builder. |
 | `analysis.py` | Classification label and probability metrics, binary threshold scores, classifier comparison, K-means summary, and model-selection score tables. |
-| `plotting.py` | Optional plots of KNN, K-means, and threshold score tables. |
+| `validation.py` | Stratified classification splits, shared fold rules, per-fold scores, and separate validation-set comparison. |
+| `plotting.py` | Optional selection plots and diagnostics for classification predictions and fitted clusters. |
 | `stats_tests.py` | Existing one-sample t-test simulation. |
 
 The public builders and scoring functions are exported from
@@ -85,6 +86,23 @@ not automatically select a cluster count.
 
 ## Metrics and Plots
 
+`split_classification_data(X, y, test_size=0.2, validation_size=None)`
+returns a `ClassificationSplit` with named training, optional validation, and
+test partitions. Sizes are fractions of the full dataset; pandas indices are
+preserved. All partitions are stratified. This assumes independent rows, not
+time-ordered or grouped observations. `stratified_folds(X, y, cv=5)` checks
+that each class can support the requested shuffled folds.
+
+`cross_validate_classifier(model, X_train, y_train, cv=5)` returns a row per
+fold with training and validation counts, balanced accuracy, and macro F1.
+`compare_classifiers_on_validation(models, X_train, y_train, X_validation,
+y_validation)` fits clones of each candidate and returns validation metrics or
+an explicit failed row. Refit the selected model on combined training and
+validation rows, then evaluate once on the untouched test set. With scarce
+data, use training-set CV for model selection instead of reserving a separate
+validation set. Repeated model changes based on the same validation set can
+overfit that set.
+
 `classification_metrics(y_true, y_pred)` returns accuracy, balanced accuracy,
 macro F1, sorted labels, and a confusion matrix. It returns values rather than
 printing them. `make_logistic_classifier(C=1.0)` returns a scaled logistic
@@ -114,6 +132,34 @@ and centers in original feature units. `plot_knn_neighbor_scores(...)`,
 `plot_kmeans_cluster_scores(...)`, and `plot_binary_threshold_scores(...)`
 accept their score tables and return Matplotlib axes, with a `show` argument.
 
+## Diagnostic Graphics
+
+Plotting functions accept supplied predictions, scores, fitted models, or
+summaries. They do not fit models or choose hyperparameters.
+
+- `plot_confusion_matrix(y_true, y_pred, normalize=None)` plots raw counts;
+  `normalize="true"` plots rates within each true-class row. It supports
+  multiclass labels.
+- `plot_binary_roc_pr(y_true, positive_scores, positive_label)` returns ROC
+  and precision–recall axes. Scores may be positive-class probabilities or
+  oriented decision scores; higher values must mean more evidence for the
+  specified positive class.
+- `plot_binary_calibration(y_true, positive_probabilities, positive_label)`
+  returns a reliability plot and score histogram. It requires actual
+  probabilities in `[0, 1]`, not arbitrary decision scores.
+- `plot_cluster_sizes(summary)` reads `kmeans_cluster_summary` output.
+- `plot_cluster_silhouette(model, X, max_samples=None)` uses the fitted
+  pipeline's scaled feature space. `max_samples` requests a reproducible
+  subset that retains each fitted cluster. Pairwise silhouette calculation
+  grows quadratically with the number of displayed observations.
+- `plot_cluster_scatter(X, labels, centers=None)` requires exactly two
+  selected original-unit features. Optional centers use the same two columns
+  and ascending cluster-label order. No automatic projection is applied.
+
+All return Matplotlib axes and accept `show=False` for notebook composition or
+headless use. Evaluation notebooks place final diagnostic graphics after
+model and threshold selection so test outcomes do not drive those choices.
+
 ## Verification and Examples
 
 - Tests: `tests/tabular/test_classification.py`, `test_clustering.py`,
@@ -121,7 +167,7 @@ accept their score tables and return Matplotlib axes, with a `show` argument.
 - Showcases: `notebooks/showcase/tabular/classification_svm_knn.ipynb` and
   `notebooks/showcase/tabular/clustering_kmeans.ipynb`, plus
   `notebooks/showcase/tabular/classification_evaluation.ipynb` for model and
-  threshold selection.
+  threshold selection and final graphics.
 - Run the full suite with `uv run python -m unittest discover -s tests`.
 - Execute showcase notebooks using the repository's `uv` environment.
 

@@ -18,13 +18,23 @@ from .classification import (
 )
 from .clustering import make_kmeans
 from .stats_tests import simulate_one_sample_ttest
+from .validation import (
+    ClassificationSplit,
+    compare_classifiers_on_validation,
+    cross_validate_classifier,
+    split_classification_data,
+    stratified_folds,
+)
 
 __all__ = [
     "HardMarginSVM",
+    "ClassificationSplit",
     "binary_probability_metrics",
     "binary_threshold_scores",
     "classification_metrics",
     "compare_classifiers",
+    "compare_classifiers_on_validation",
+    "cross_validate_classifier",
     "kmeans_cluster_scores",
     "kmeans_cluster_summary",
     "knn_neighbor_scores",
@@ -34,4 +44,6 @@ __all__ = [
     "make_logistic_classifier",
     "make_svm_classifier",
     "simulate_one_sample_ttest",
+    "split_classification_data",
+    "stratified_folds",
 ]

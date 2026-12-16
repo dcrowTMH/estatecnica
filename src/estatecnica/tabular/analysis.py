@@ -16,10 +16,11 @@ from sklearn.metrics import (
     roc_auc_score,
     silhouette_score,
 )
-from sklearn.model_selection import StratifiedKFold, cross_validate
+from sklearn.model_selection import cross_validate
 
 from .classification import make_knn_classifier
 from .clustering import make_kmeans
+from .validation import stratified_folds
 
 
 def classification_metrics(y_true, y_pred) -> Dict[str, Any]:
@@ -113,15 +114,7 @@ def compare_classifiers(
     """
     if not models:
         raise ValueError("models must contain at least one named estimator")
-    if not isinstance(cv, int) or isinstance(cv, bool) or cv < 2:
-        raise ValueError("cv must be an integer of at least 2")
-    targets = np.asarray(y)
-    if targets.ndim != 1 or len(targets) != len(X):
-        raise ValueError("y must contain one label for each row of X")
-    _, class_counts = np.unique(targets, return_counts=True)
-    if len(class_counts) < 2 or class_counts.min() < cv:
-        raise ValueError("each of at least two classes needs at least cv observations")
-    folds = StratifiedKFold(n_splits=cv, shuffle=True, random_state=42)
+    folds = stratified_folds(X, y, cv=cv)
     rows = []
     for name, model in models.items():
         row = {"model": name, "status": "ok", "error": None}
@@ -163,16 +156,9 @@ def knn_neighbor_scores(
     counts = list(neighbors)
     if not counts:
         raise ValueError("neighbors must contain at least one candidate")
-    if not isinstance(cv, int) or isinstance(cv, bool) or cv < 2:
-        raise ValueError("cv must be an integer of at least 2")
+    folds = stratified_folds(X, y, cv=cv)
     targets = np.asarray(y)
-    if targets.ndim != 1 or len(targets) != len(X):
-        raise ValueError("y must contain one label for each row of X")
-    _, class_counts = np.unique(targets, return_counts=True)
-    if len(class_counts) < 2 or class_counts.min() < cv:
-        raise ValueError("each of at least two classes needs at least cv observations")
     min_train_size = len(targets) - int(np.ceil(len(targets) / cv))
-    folds = StratifiedKFold(n_splits=cv, shuffle=True, random_state=42)
     rows = []
     for count in counts:
         model = make_knn_classifier(n_neighbors=count, weights=weights)

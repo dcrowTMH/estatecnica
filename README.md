@@ -109,6 +109,25 @@ then evaluate once on a held-out test set. The
 `notebooks/showcase/tabular/classification_evaluation.ipynb` example demonstrates
 the full workflow, including scikit-learn parameter search and threshold tuning.
 
+For independent classification rows, `split_classification_data` makes a
+reproducible stratified train/test split or an optional train/validation/test
+split. `cross_validate_classifier` returns one row of balanced accuracy and
+macro F1 per training fold. `compare_classifiers_on_validation` fits fresh
+copies of named models on training data and scores them on a separate validation
+set. The [validation showcase](notebooks/showcase/tabular/classification_validation.ipynb)
+refits the chosen model on training plus validation data before one final test.
+With less data, use CV on the training portion for model selection and keep
+only a test set aside. These random splits assume independent rows; ordered
+time-series data needs chronological splitting.
+
+`estatecnica.tabular.plotting` also provides diagnostic graphics from already
+computed predictions and fitted clusters: a count or row-normalized confusion
+matrix, binary ROC and precision–recall curves, a probability calibration view,
+cluster sizes, per-observation silhouette values, and a two-feature cluster
+scatter plot. The silhouette plot accepts `max_samples` to limit pairwise
+distance work. Plotting does not fit models or choose parameters; use final
+evaluation plots to describe results after selection.
+
 ## Time-Series Quick Start
 
 ### Load the toolkit

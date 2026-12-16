@@ -28,6 +28,8 @@ from estatecnica.tabular import (
     binary_threshold_scores,
     classification_metrics,
     compare_classifiers,
+    compare_classifiers_on_validation,
+    cross_validate_classifier,
     kmeans_cluster_scores,
     kmeans_cluster_summary,
     knn_neighbor_scores,
@@ -36,9 +38,16 @@ from estatecnica.tabular import (
     make_knn_classifier,
     make_logistic_classifier,
     make_svm_classifier,
+    split_classification_data,
 )
 from estatecnica.tabular.plotting import (
+    plot_binary_calibration,
+    plot_binary_roc_pr,
     plot_binary_threshold_scores,
+    plot_cluster_scatter,
+    plot_cluster_silhouette,
+    plot_cluster_sizes,
+    plot_confusion_matrix,
     plot_kmeans_cluster_scores,
     plot_knn_neighbor_scores,
 )
@@ -56,12 +65,11 @@ stratified cross-validation on the data you pass it; pass `X_train, y_train`.
 
 ```python
 from sklearn.datasets import make_blobs
-from sklearn.model_selection import train_test_split
 
 X, y = make_blobs(n_samples=60, centers=3, cluster_std=0.4, random_state=7)
-X_train, X_test, y_train, y_test = train_test_split(
-    X, y, test_size=0.25, stratify=y, random_state=42
-)
+split = split_classification_data(X, y, test_size=0.25)
+X_train, X_test = split.X_train, split.X_test
+y_train, y_test = split.y_train, split.y_test
 
 neighbor_scores = knn_neighbor_scores(
     X_train, y_train, neighbors=[1, 3, 5, 7], cv=3
@@ -82,6 +90,42 @@ display(results)
 `train_mean`, `validation_mean`, and `validation_std`. Its plot is a validation
 curve, not a K-means inertia elbow. A maximum validation score is an example
 selection rule; discuss score variability and neighboring values in analysis.
+
+## Separate Validation Set Pattern
+
+Use this when there are enough independent rows for three partitions. Both
+size arguments are fractions of the full dataset. Compare candidates on the
+validation set, then refit the selected model on training plus validation data
+and evaluate the test set once. For smaller datasets, use the training-set CV
+pattern above instead. A time-ordered dataset needs chronological splitting.
+
+```python
+import numpy as np
+from sklearn.base import clone
+
+split = split_classification_data(
+    X, y, test_size=0.2, validation_size=0.2
+)
+models = {
+    "knn": make_knn_classifier(3),
+    "logistic": make_logistic_classifier(),
+}
+fold_scores = cross_validate_classifier(
+    models["logistic"], split.X_train, split.y_train, cv=3
+)
+validation_scores = compare_classifiers_on_validation(
+    models, split.X_train, split.y_train,
+    split.X_validation, split.y_validation,
+)
+display(fold_scores, validation_scores)
+chosen_name = validation_scores.loc[
+    validation_scores["balanced_accuracy"].idxmax(), "model"
+]
+X_development = np.concatenate([split.X_train, split.X_validation])
+y_development = np.concatenate([split.y_train, split.y_validation])
+chosen = clone(models[chosen_name]).fit(X_development, y_development)
+display(classification_metrics(split.y_test, chosen.predict(split.X_test)))
+```
 
 ## Model Comparison and Binary Probability Pattern
 
@@ -151,6 +195,28 @@ The hard-margin estimator does not return probabilities. Standard soft-margin
 SVM returns decision scores; its pipeline does not enable `predict_proba` by
 default.
 
+Final diagnostic graphics consume predictions and scores; they do not choose
+the model or threshold. Use a held-out set after those choices are complete:
+
+```python
+plot_confusion_matrix(
+    y_test_binary, tuned.predict(X_test_binary), normalize="true"
+)
+plot_binary_roc_pr(
+    y_test_binary, test_probabilities, positive_label=positive_label
+)
+plot_binary_calibration(
+    y_test_binary, test_probabilities, positive_label=positive_label,
+    n_bins=5,
+)
+```
+
+ROC and precision–recall plots accept positive-class probabilities or decision
+scores oriented toward the positive label. Calibration accepts probabilities
+only. A normalized confusion matrix divides each row by its true-class count.
+On a small test set the calibration bins can be noisy, so report the sample
+size alongside the plot.
+
 Use scikit-learn `GridSearchCV` directly for settings such as SVM `C` and
 `gamma` or logistic `C`. The pipeline parameter names are `svm__C`,
 `svm__gamma`, and `logistic__C`. Search only on training data.
@@ -207,6 +273,10 @@ model = make_kmeans(n_clusters=3, random_state=42).fit(X)
 labels = model.predict(X)
 profile = kmeans_cluster_summary(model, X)
 display(labels, profile)
+plot_cluster_sizes(profile)
+plot_cluster_silhouette(model, X, max_samples=40, random_state=42)
+centers = profile[["center_feature_0", "center_feature_1"]].to_numpy()
+plot_cluster_scatter(X, labels, centers=centers)
 ```
 
 The table has `n_clusters`, `inertia`, and `silhouette` columns. Silhouette is
@@ -215,6 +285,10 @@ Both selection metrics use standardized units. K-means centers inside the
 pipeline are also standardized unless `scale=False` was requested.
 `kmeans_cluster_summary` reports sizes, proportions, and centers after
 conversion back to original feature units.
+Silhouette values use standardized features; `max_samples` explicitly limits
+its quadratic pairwise-distance work. The scatter plot needs exactly two
+selected features in original units and applies no projection. For more than
+two features, choose two to display and pass matching center columns.
 
 ## Notebook Delivery Checks
 
