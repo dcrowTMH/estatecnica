@@ -17,6 +17,10 @@ from .classification import (
     make_svm_classifier,
 )
 from .clustering import make_kmeans
+from .outliers import (
+    ESDResult, GrubbsResult, generalized_esd_test, grubbs_test,
+    outlier_flags, outlier_report,
+)
 from .stats_tests import simulate_one_sample_ttest
 from .validation import (
     ClassificationSplit,
@@ -28,6 +32,12 @@ from .validation import (
 
 __all__ = [
     "HardMarginSVM",
+    "ESDResult",
+    "GrubbsResult",
+    "generalized_esd_test",
+    "grubbs_test",
+    "outlier_flags",
+    "outlier_report",
     "ClassificationSplit",
     "binary_probability_metrics",
     "binary_threshold_scores",
