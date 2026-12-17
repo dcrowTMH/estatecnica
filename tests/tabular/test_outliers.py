@@ -1,12 +1,24 @@
 import unittest
 
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+
 import numpy as np
 import pandas as pd
 
 from estatecnica.tabular import generalized_esd_test, grubbs_test, outlier_flags, outlier_report
+from estatecnica.tabular.plotting import plot_outlier_boxplot, plot_outlier_qq
 
 
 class OutlierTests(unittest.TestCase):
+    def tearDown(self):
+        plt.close("all")
+
+    def test_outlier_plots_return_axes(self):
+        self.assertIsNotNone(plot_outlier_boxplot([1, 2, 3, 20], show=False))
+        self.assertIsNotNone(plot_outlier_qq([1, 2, 3, 20], show=False))
+
     def test_zero_spread_and_invalid_input(self):
         frame = pd.DataFrame({"x": [1, 1, 1, 100]})
         self.assertEqual(outlier_report(frame, method="mad").loc["x", "status"], "zero_spread")

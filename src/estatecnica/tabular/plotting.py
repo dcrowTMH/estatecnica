@@ -14,6 +14,9 @@ from sklearn.metrics import (
     confusion_matrix,
     silhouette_samples,
 )
+from statsmodels.graphics.gofplots import qqplot
+
+from .outliers import _series
 
 
 def plot_knn_neighbor_scores(
@@ -294,6 +297,30 @@ def plot_cluster_scatter(
     names = list(X.columns) if isinstance(X, pd.DataFrame) else ["Feature 0", "Feature 1"]
     ax.set(xlabel=names[0], ylabel=names[1])
     ax.legend()
+    if show:
+        plt.show()
+    return ax
+
+
+def plot_outlier_boxplot(values, ax: Optional[Axes] = None, show: bool = True) -> Axes:
+    """Show the distribution and potential univariate outliers."""
+    series, numeric = _series(values)
+    if ax is None:
+        _, ax = plt.subplots()
+    ax.boxplot(numeric, vert=True)
+    ax.set(ylabel=series.name or "Value", xticks=[])
+    if show:
+        plt.show()
+    return ax
+
+
+def plot_outlier_qq(values, ax: Optional[Axes] = None, show: bool = True) -> Axes:
+    """Compare observed quantiles with a normal reference distribution."""
+    series, numeric = _series(values)
+    if ax is None:
+        _, ax = plt.subplots()
+    qqplot(numeric, line="q", ax=ax)
+    ax.set(title=f"Normal Q–Q: {series.name or 'Value'}")
     if show:
         plt.show()
     return ax
