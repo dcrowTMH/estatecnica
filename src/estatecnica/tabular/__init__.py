@@ -18,8 +18,14 @@ from .classification import (
 )
 from .clustering import make_kmeans
 from .outliers import (
-    ESDResult, GrubbsResult, generalized_esd_test, grubbs_test,
-    outlier_flags, outlier_report,
+    ESDResult,
+    GrubbsResult,
+    OutlierClipper,
+    add_outlier_flags,
+    generalized_esd_test,
+    grubbs_test,
+    outlier_flags,
+    outlier_report,
 )
 from .stats_tests import simulate_one_sample_ttest
 from .validation import (
@@ -32,19 +38,19 @@ from .validation import (
 
 __all__ = [
     "HardMarginSVM",
+    "ClassificationSplit",
     "ESDResult",
     "GrubbsResult",
-    "generalized_esd_test",
-    "grubbs_test",
-    "outlier_flags",
-    "outlier_report",
-    "ClassificationSplit",
+    "OutlierClipper",
+    "add_outlier_flags",
     "binary_probability_metrics",
     "binary_threshold_scores",
     "classification_metrics",
     "compare_classifiers",
     "compare_classifiers_on_validation",
     "cross_validate_classifier",
+    "generalized_esd_test",
+    "grubbs_test",
     "kmeans_cluster_scores",
     "kmeans_cluster_summary",
     "knn_neighbor_scores",
@@ -53,6 +59,8 @@ __all__ = [
     "make_knn_classifier",
     "make_logistic_classifier",
     "make_svm_classifier",
+    "outlier_flags",
+    "outlier_report",
     "simulate_one_sample_ttest",
     "split_classification_data",
     "stratified_folds",

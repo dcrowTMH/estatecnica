@@ -6,6 +6,8 @@ from typing import Any
 import numpy as np
 import pandas as pd
 from scipy.stats import median_abs_deviation, t
+from sklearn.base import BaseEstimator, TransformerMixin
+from sklearn.utils.validation import check_is_fitted
 
 
 def _frame(X):
@@ -84,6 +86,53 @@ def outlier_report(X, method="iqr", threshold=None) -> pd.DataFrame:
         "fraction": flagged.mean(axis=0),
         "status": np.where(zero, "zero_spread", "ok"),
     }, index=frame.columns)
+
+
+def add_outlier_flags(X: pd.DataFrame, method="iqr", threshold=None) -> pd.DataFrame:
+    """Append per-feature Boolean flags without modifying original values."""
+    if not isinstance(X, pd.DataFrame):
+        raise TypeError("X must be a pandas DataFrame")
+    flags = outlier_flags(X, method=method, threshold=threshold)
+    names = [f"{name}_outlier" for name in flags.columns]
+    if len(set(names)) != len(names) or set(names) & set(X.columns):
+        raise ValueError("outlier flag column names must be unique")
+    result = X.copy()
+    for name, column in zip(names, flags.columns):
+        result[name] = flags[column]
+    return result
+
+
+class OutlierClipper(TransformerMixin, BaseEstimator):
+    """Clip features using IQR or MAD bounds learned during ``fit``."""
+
+    def __init__(self, method="iqr", threshold=None):
+        self.method = method
+        self.threshold = threshold
+
+    def fit(self, X, y=None):
+        threshold = (1.5 if self.method == "iqr" else 3.5) if self.threshold is None else self.threshold
+        frame, values, lower, upper, _ = _bounds(X, self.method, threshold)
+        self.lower_bounds_ = lower
+        self.upper_bounds_ = upper
+        self.n_features_in_ = values.shape[1]
+        self.feature_names_in_ = np.asarray(frame.columns, dtype=object)
+        return self
+
+    def transform(self, X):
+        check_is_fitted(self, "lower_bounds_")
+        frame, values = _frame(X)
+        if values.shape[1] != self.n_features_in_:
+            raise ValueError("X has the wrong number of features")
+        if isinstance(X, pd.DataFrame) and not np.array_equal(frame.columns, self.feature_names_in_):
+            raise ValueError("X columns must match fit columns in the same order")
+        clipped = np.clip(values, self.lower_bounds_, self.upper_bounds_)
+        if isinstance(X, pd.DataFrame):
+            return pd.DataFrame(clipped, index=X.index, columns=X.columns)
+        return clipped
+
+    def get_feature_names_out(self, input_features=None):
+        check_is_fitted(self, "lower_bounds_")
+        return self.feature_names_in_.copy()
 
 
 @dataclass(frozen=True)

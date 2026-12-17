@@ -27,6 +27,13 @@ The [tabular modeling spec](docs/specs/tabular-modeling-spec.md) describes the
 model API. The [notebook authoring guide](docs/specs/tabular-notebook-agent-guide.md)
 provides code patterns for people and AI agents writing new Jupyter examples.
 
+The [outlier workflow](notebooks/showcase/tabular/outlier_workflow.ipynb) shows
+box and normal Q–Q plots, IQR and MAD flag reports, Grubbs and generalized ESD
+tests, and train-fitted clipping inside classification cross-validation. Flags
+prompt investigation; the helpers do not delete observations. Grubbs and ESD
+require approximately normal, independent observations. The fitted clipper
+learns bounds only from training data.
+
 ## Environment
 
 This repository uses `uv` for dependency and environment management.

@@ -18,6 +18,7 @@ project dependencies.
 | `clustering.py` | K-means pipeline builder. |
 | `analysis.py` | Classification label and probability metrics, binary threshold scores, classifier comparison, K-means summary, and model-selection score tables. |
 | `validation.py` | Stratified classification splits, shared fold rules, per-fold scores, and separate validation-set comparison. |
+| `outliers.py` | Numeric outlier flags, reports, tests, and a fitted clipping transformer. |
 | `plotting.py` | Optional selection plots and diagnostics for classification predictions and fitted clusters. |
 | `stats_tests.py` | Existing one-sample t-test simulation. |
 
@@ -168,6 +169,34 @@ summaries. They do not fit models or choose hyperparameters.
 All return Matplotlib axes and accept `show=False` for notebook composition or
 headless use. Evaluation notebooks place final diagnostic graphics after
 model and threshold selection so test outcomes do not drive those choices.
+
+## Outlier Preparation
+
+`outlier_flags(X, method="iqr"|"mad", threshold=None)` returns a Boolean
+DataFrame in the original row and column order. `outlier_report` returns each
+feature's bounds, count, fraction, and status. IQR defaults to 1.5 times the
+interquartile range; MAD defaults to 3.5 times the normal-scaled median absolute
+deviation. Zero-spread columns are marked `zero_spread` and are not flagged or
+clipped. Inputs must be complete, finite numeric tables; missing-data handling
+is separate. `add_outlier_flags` appends Boolean columns for exploratory use
+and recalculates bounds on the supplied data.
+
+`OutlierClipper(method="iqr"|"mad")` learns bounds during `fit` and reuses
+them during `transform`, preserving DataFrame indices and feature order. Put it
+inside a scikit-learn pipeline so every CV fold learns bounds from only its
+training rows. Do not use test rows to choose thresholds or delete rows by
+default. Compare clipped and original-data models on validation data.
+
+`grubbs_test(series, alpha=0.05)` returns a two-sided single-outlier decision,
+candidate position and index, statistic, and critical value.
+`generalized_esd_test(series, max_outliers, alpha=0.05)` returns a Boolean mask
+in original order plus step statistics and critical values. It requires at
+least 15 observations, where NIST calls the approximation reasonably accurate;
+results are more reliable with at least 25. Both tests assume approximately
+normal independent observations. They do not change or remove the data.
+`plot_outlier_boxplot` and `plot_outlier_qq` return Matplotlib axes and accept
+`show=False`; the Q–Q plot compares with a normal reference. These univariate
+tools are not applied blindly to raw autocorrelated time series.
 
 ## Verification and Examples
 

@@ -38,6 +38,12 @@ from estatecnica.tabular import (
     make_knn_classifier,
     make_logistic_classifier,
     make_svm_classifier,
+    OutlierClipper,
+    outlier_flags,
+    outlier_report,
+    grubbs_test,
+    generalized_esd_test,
+    add_outlier_flags,
     split_classification_data,
 )
 from estatecnica.tabular.plotting import (
@@ -50,12 +56,41 @@ from estatecnica.tabular.plotting import (
     plot_confusion_matrix,
     plot_kmeans_cluster_scores,
     plot_knn_neighbor_scores,
+    plot_outlier_boxplot,
+    plot_outlier_qq,
 )
 ```
 
 All five `make_*` functions return unfitted scikit-learn pipelines. Features
 should be a complete, finite, numeric two-dimensional table. Classification
 labels should be one-dimensional and aligned with the feature rows.
+
+## Outlier Inspection Pattern
+
+Use box and normal Q–Q plots to inspect a numeric feature. IQR and MAD report
+candidate values without changing them. Grubbs tests one extreme and
+generalized ESD tests up to a chosen maximum only when an approximately normal,
+independent sample is plausible. Do not automatically delete flagged rows.
+
+```python
+import pandas as pd
+
+measurements = pd.Series([1.0, 1.2, 0.9, 1.1, 1.0, 4.5], name="reading")
+plot_outlier_boxplot(measurements)
+plot_outlier_qq(measurements)
+display(outlier_report(measurements.to_frame(), method="iqr"))
+display(outlier_flags(measurements.to_frame(), method="mad"))
+display(add_outlier_flags(measurements.to_frame()))
+print(grubbs_test(measurements))
+```
+
+For generalized ESD, pass at least 15 observations and an explicit
+`max_outliers`; inspect its `mask` and `steps` results. For model preparation,
+put `OutlierClipper` inside a pipeline before the classifier so it fits anew
+inside every CV training fold. `add_outlier_flags` is exploratory and computes
+bounds from the data passed to it, so do not call it on a held-out test set to
+construct prediction features. The complete example is
+`notebooks/showcase/tabular/outlier_workflow.ipynb`.
 
 ## Classification Notebook Pattern
 
