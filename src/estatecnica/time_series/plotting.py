@@ -11,6 +11,49 @@ from scipy.fft import fft, fftfreq
 from scipy.signal import periodogram
 from statsmodels.graphics.tsaplots import plot_acf, plot_pacf
 
+from .change_detection.results import CusumResult, EwmaResult
+
+
+def plot_cusum_chart(result: CusumResult, ax=None, show: bool = True):
+    """Plot a precomputed two-sided CUSUM trace and alarms."""
+    if not isinstance(result, CusumResult):
+        raise TypeError("result must be a CusumResult")
+    if ax is None:
+        _, ax = plt.subplots(figsize=(10, 4))
+    table = result.table
+    ax.plot(table.index, table["cusum_pos"], label="Positive CUSUM")
+    ax.plot(table.index, table["cusum_neg"], label="Negative CUSUM")
+    ax.axhline(result.h, color="black", linestyle="--", label="Decision limit")
+    alarms = table["alarm"]
+    ax.scatter(table.index[alarms], table.loc[alarms, ["cusum_pos", "cusum_neg"]].max(axis=1),
+               color="red", marker="x", label="Alarm")
+    ax.set(xlabel="Time", ylabel="Standardized CUSUM")
+    ax.legend()
+    if show:
+        plt.show()
+    return ax
+
+
+def plot_ewma_chart(result: EwmaResult, ax=None, show: bool = True):
+    """Plot a precomputed EWMA trace with control limits and alarms."""
+    if not isinstance(result, EwmaResult):
+        raise TypeError("result must be an EwmaResult")
+    if ax is None:
+        _, ax = plt.subplots(figsize=(10, 4))
+    table = result.table
+    ax.plot(table.index, table["ewma"], label="EWMA")
+    ax.plot(table.index, table["ucl"], linestyle="--", color="black", label="Limits")
+    ax.plot(table.index, table["lcl"], linestyle="--", color="black")
+    ax.axhline(result.target, color="gray", alpha=0.7, label="Target")
+    alarms = table["alarm"]
+    ax.scatter(table.index[alarms], table.loc[alarms, "ewma"],
+               color="red", marker="x", label="Alarm")
+    ax.set(xlabel="Time", ylabel="Value")
+    ax.legend()
+    if show:
+        plt.show()
+    return ax
+
 
 def ensure_datetime_index(ts: pd.Series) -> pd.Series:
     """Validate and coerce the input to a Series with a DatetimeIndex."""

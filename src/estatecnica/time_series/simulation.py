@@ -7,6 +7,23 @@ import numpy as np
 import pandas as pd
 
 
+def generate_mean_shift_series(
+    n_samples: int, change_at: int, shift: float, sigma: float = 1.0,
+    seed: int = 42, start_date: str = "2020-01-01",
+) -> pd.Series:
+    """Generate independent Gaussian values with a known mean-change position."""
+    if not isinstance(n_samples, int) or n_samples < 3:
+        raise ValueError("n_samples must be an integer of at least 3")
+    if not isinstance(change_at, int) or not 1 <= change_at < n_samples:
+        raise ValueError("change_at must be between 1 and n_samples - 1")
+    if not np.isfinite(shift) or not np.isfinite(sigma) or sigma <= 0:
+        raise ValueError("shift must be finite and sigma must be positive")
+    values = np.random.default_rng(seed).normal(0, sigma, n_samples)
+    values[change_at:] += shift
+    return pd.Series(values, index=pd.date_range(start_date, periods=n_samples, freq="D"),
+                     name="value")
+
+
 def generate_arima_values(
     n_samples: int,
     d: int = 0,
@@ -123,6 +140,7 @@ class ARIMASimulator:
 
 __all__ = [
     "ARIMASimulator",
+    "generate_mean_shift_series",
     "generate_arima_dataframe",
     "generate_arima_values",
     "values_to_dataframe",
