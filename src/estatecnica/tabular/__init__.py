@@ -29,6 +29,7 @@ from .outliers import (
     outlier_flags,
     outlier_report,
 )
+from .regression import OlsSummaryResult, fit_ols_summary, regression_metrics
 from .stats_tests import simulate_one_sample_ttest
 from .transforms import TrendDetrender
 from .uncertainty import conformal_regression_intervals
@@ -46,6 +47,7 @@ __all__ = [
     "ESDResult",
     "GrubbsResult",
     "OutlierClipper",
+    "OlsSummaryResult",
     "TrendDetrender",
     "add_outlier_flags",
     "binary_probability_metrics",
@@ -55,6 +57,7 @@ __all__ = [
     "compare_classifiers_on_validation",
     "conformal_regression_intervals",
     "cross_validate_classifier",
+    "fit_ols_summary",
     "generalized_esd_test",
     "grouped_permutation_importance",
     "grubbs_test",
@@ -70,6 +73,7 @@ __all__ = [
     "nested_selection_scores",
     "outlier_flags",
     "outlier_report",
+    "regression_metrics",
     "simulate_one_sample_ttest",
     "split_classification_data",
     "stratified_folds",
