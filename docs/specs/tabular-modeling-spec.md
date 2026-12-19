@@ -19,6 +19,7 @@ project dependencies.
 | `analysis.py` | Classification label and probability metrics, binary threshold scores, classifier comparison, K-means summary, and model-selection score tables. |
 | `validation.py` | Stratified classification splits, shared fold rules, per-fold scores, and separate validation-set comparison. |
 | `outliers.py` | Numeric outlier flags, reports, tests, and a fitted clipping transformer. |
+| `missing.py` | Missingness diagnostics, train-fitted imputers, and imputation comparison inside CV folds. |
 | `plotting.py` | Optional selection plots and diagnostics for classification predictions and fitted clusters. |
 | `stats_tests.py` | Existing one-sample t-test simulation. |
 
@@ -197,6 +198,31 @@ normal independent observations. They do not change or remove the data.
 `plot_outlier_boxplot` and `plot_outlier_qq` return Matplotlib axes and accept
 `show=False`; the Q–Q plot compares with a normal reference. These univariate
 tools are not applied blindly to raw autocorrelated time series.
+
+## Missing-Data Preparation
+
+`missing_summary`, `missing_correlation`, `complete_case_report`, and
+`add_missing_indicators` are descriptive helpers. An association between a
+missingness flag and an observed column cannot establish MAR or rule out MNAR.
+
+`make_simple_imputer` returns an unfitted scikit-learn `SimpleImputer` for
+numeric or categorical columns represented with `np.nan`. `make_tabular_imputer`
+combines named numeric and categorical columns, normalizes categorical `None`
+values, and returns a pandas DataFrame. Its output orders numeric features
+before categorical features. `GroupImputer` learns group and global summaries
+on training rows; a new or missing group uses the global fallback.
+`make_knn_imputer` scales numeric values for neighbor search, then restores
+original units. `make_iterative_imputer` handles the installed scikit-learn
+version's experimental import internally.
+
+Fit any learned imputer inside a pipeline on training rows only. For grouped
+observations, `compare_imputation_pipelines` requires a caller-supplied
+group-aware splitter. A `"passthrough"` candidate supports comparing a
+missing-native estimator with imputed alternatives. These prediction helpers
+do not provide Rubin-pooled coefficient inference; that remains a separate
+planned workflow. The
+[missing-data notebook](../../notebooks/showcase/tabular/missing_data_workflow.ipynb)
+demonstrates the training and validation boundary.
 
 ## Linear Regression
 

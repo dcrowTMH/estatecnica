@@ -88,6 +88,54 @@ def resample_series(ts: pd.Series, freq: str, method: AggMethod) -> pd.Series:
     raise ValueError(f"Unknown aggregation method: {method}")
 
 
+def fill_time_series_gaps(series: pd.Series, method: str = "ffill",
+                          limit: Optional[int] = None, window: int = 3,
+                          allow_noncausal: bool = False) -> pd.Series:
+    """Fill missing values at existing timestamps, causally by default.
+
+    ``ffill`` and ``trailing_mean`` use past observations only. ``interpolate``
+    uses future observations and requires ``allow_noncausal=True``. Missing
+    timestamps are not inserted; reindex explicitly before calling if needed.
+    """
+    if (not isinstance(series, pd.Series) or not isinstance(series.index, pd.DatetimeIndex)
+            or series.empty or series.index.hasnans or not series.index.is_unique
+            or not series.index.is_monotonic_increasing):
+        raise ValueError("series needs a nonempty, unique, increasing DatetimeIndex")
+    try:
+        values = series.to_numpy(dtype=float, na_value=np.nan)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("series must be numeric") from exc
+    if np.isinf(values).any():
+        raise ValueError("observed values must be finite")
+    if limit is not None and (not isinstance(limit, int) or isinstance(limit, bool) or limit < 1):
+        raise ValueError("limit must be a positive integer")
+    if method == "ffill":
+        return series.astype(float).ffill(limit=limit)
+    if method == "trailing_mean":
+        if not isinstance(window, int) or isinstance(window, bool) or window < 1:
+            raise ValueError("window must be a positive integer")
+        result = series.astype(float).copy()
+        missing_run = 0
+        for position in range(len(result)):
+            if pd.isna(series.iloc[position]):
+                missing_run += 1
+                if limit is not None and missing_run > limit:
+                    continue
+                start = max(0, position - window)
+                history = result.iloc[start:position].dropna()
+                if len(history):
+                    result.iloc[position] = history.mean()
+            else:
+                missing_run = 0
+        return result
+    if method == "interpolate":
+        if not allow_noncausal:
+            raise ValueError("interpolation uses future values; set allow_noncausal=True")
+        return series.astype(float).interpolate(method="time", limit=limit,
+                                                 limit_area="inside")
+    raise ValueError("method must be 'ffill', 'trailing_mean', or 'interpolate'")
+
+
 def calendar_aggregates(
     data: TimeSeriesInput,
     date_col: Optional[str] = None,
@@ -153,6 +201,7 @@ __all__ = [
     "TimeSeriesInput",
     "calendar_aggregates",
     "daily_to_weekly_and_yearly",
+    "fill_time_series_gaps",
     "resample_series",
     "split_time_series",
     "to_series",

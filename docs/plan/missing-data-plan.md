@@ -1,8 +1,21 @@
 # Missing Data Diagnostics, Non-Imputation & Imputation Plan
 
 Date: 2026-12-19
-Status: Focused helpers implemented; broader plan remains draft
+Status: Prediction-oriented diagnostics and imputers implemented; inferential pooling remains planned
 Target Domain: `estatecnica.tabular` (`missing.py`) & `estatecnica.time_series` (temporal gap helper)
+
+## Implementation Progress
+
+`missing_summary`, `missing_correlation`, `complete_case_report`, indicator
+flags, `GroupImputer`, simple/mixed-type/iterative/scaled-KNN imputer builders,
+and CV comparison are available. `fill_time_series_gaps` provides causal
+forward or trailing-mean filling and explicit noncausal interpolation. Plots,
+tests, and an executable missing-data notebook cover these APIs. The broader
+inferential multiple-imputation and sensitivity-analysis work remains open.
+
+The repository currently uses scikit-learn 1.6.1, for which
+`IterativeImputer` needs the experimental import. The builder handles this
+internally and also supports newer versions with a direct import.
 
 ## Goal Description
 
@@ -41,11 +54,11 @@ Provide a complete, leakage-safe **missing data** toolkit in `estatecnica.tabula
 
 ---
 
-## Open Questions
+## Decisions Applied in the Prediction Increment
 
-1. **`IterativeImputer` Experimental Import**: In `scikit-learn 1.6.1`, `IterativeImputer` still requires `from sklearn.experimental import enable_iterative_imputer`. Confirm wrapping it internally in `tabular/missing.py` so callers don't need to import experimental flags themselves.
-2. **Mixed Numeric + Categorical Imputation**: Should `make_tabular_imputer` support mixed numeric + categorical DataFrames (via `ColumnTransformer` with numeric `median`/`iterative` + categorical `most_frequent`) in Phase 1?
-3. **Time-Series Missing Helpers**: Should temporal gap filling (`fill_time_series_gaps`) live in `time_series/transforms.py` while tabular missingness lives in `tabular/missing.py`?
+1. `make_iterative_imputer` handles the experimental import required by the installed scikit-learn version.
+2. `make_tabular_imputer` supports explicit numeric and categorical columns using `ColumnTransformer`.
+3. `fill_time_series_gaps` lives in `time_series/transforms.py` and never inserts timestamps implicitly.
 
 ---
 

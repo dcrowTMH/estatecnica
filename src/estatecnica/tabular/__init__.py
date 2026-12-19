@@ -19,7 +19,21 @@ from .classification import (
 )
 from .clustering import make_kmeans
 from .feature_selection import grouped_permutation_importance, nested_selection_scores
-from .missing import missingness_associations
+from .missing import (
+    CompleteCaseResult,
+    GroupImputer,
+    ScaledKNNImputer,
+    add_missing_indicators,
+    compare_imputation_pipelines,
+    complete_case_report,
+    make_iterative_imputer,
+    make_knn_imputer,
+    make_simple_imputer,
+    make_tabular_imputer,
+    missing_correlation,
+    missing_summary,
+    missingness_associations,
+)
 from .outliers import (
     ESDResult,
     GrubbsResult,
@@ -32,7 +46,9 @@ from .outliers import (
 )
 from .plotting import (plot_bootstrap_distribution, plot_coefficient_intervals,
                        plot_ecdf_bands, plot_group_comparison, plot_lowess_fit,
-                       plot_predicted_vs_actual, plot_regression_diagnostics)
+                       plot_missing_correlation, plot_missing_matrix,
+                       plot_missing_summary, plot_predicted_vs_actual,
+                       plot_regression_diagnostics)
 from .regression import (OlsSummaryResult, fit_ols_summary, make_linear_regression,
                          ols_assumption_tests, ols_influence_diagnostics, regression_metrics)
 from .stats_tests import (
@@ -64,13 +80,17 @@ from .validation import (
 __all__ = [
     "HardMarginSVM",
     "ClassificationSplit",
+    "CompleteCaseResult",
     "ESDResult",
     "GrubbsResult",
+    "GroupImputer",
     "OutlierClipper",
     "OlsSummaryResult",
     "RegressionSplit",
+    "ScaledKNNImputer",
     "TrendDetrender",
     "add_outlier_flags",
+    "add_missing_indicators",
     "binary_probability_metrics",
     "binary_threshold_scores",
     "bootstrap_ci",
@@ -80,7 +100,9 @@ __all__ = [
     "compare_regressors",
     "compare_regressors_on_validation",
     "compare_classifiers_on_validation",
+    "compare_imputation_pipelines",
     "compare_two_groups",
+    "complete_case_report",
     "correlation_matrix_with_pvalues",
     "correlation_test",
     "conformal_regression_intervals",
@@ -103,9 +125,15 @@ __all__ = [
     "make_knn_classifier",
     "make_logistic_classifier",
     "make_linear_regression",
+    "make_iterative_imputer",
+    "make_knn_imputer",
+    "make_simple_imputer",
+    "make_tabular_imputer",
     "make_svm_classifier",
     "mann_whitney_test",
     "missingness_associations",
+    "missing_correlation",
+    "missing_summary",
     "nested_selection_scores",
     "normality_test",
     "one_sample_ttest",
@@ -123,6 +151,9 @@ __all__ = [
     "plot_ecdf_bands",
     "plot_group_comparison",
     "plot_lowess_fit",
+    "plot_missing_correlation",
+    "plot_missing_matrix",
+    "plot_missing_summary",
     "plot_predicted_vs_actual",
     "plot_regression_diagnostics",
     "regression_metrics",

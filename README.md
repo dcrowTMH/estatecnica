@@ -38,7 +38,16 @@ separately.
 
 For tabular data, `missingness_associations(X, target_col)` reports exploratory
 tests between a column's missingness and other observed columns; it cannot
-identify MAR or rule out MNAR. `conformal_regression_intervals(fitted_model,
+identify MAR or rule out MNAR. `missing_summary`, `missing_correlation`, and
+`complete_case_report` describe incomplete tables. Train-fitted simple,
+group, scaled KNN, iterative, and mixed-type imputers are available under
+`estatecnica.tabular`; fit them inside a pipeline before a model that rejects
+missing values. `compare_imputation_pipelines` evaluates candidate imputers
+within each CV fold. The [missing-data notebook](notebooks/showcase/tabular/missing_data_workflow.ipynb)
+shows a train/validation workflow. For time series,
+`fill_time_series_gaps` uses past values by default and requires an explicit
+option for interpolation that looks into the future.
+`conformal_regression_intervals(fitted_model,
 X_cal, y_cal, X_test, alpha=0.1)` returns split-conformal regression intervals.
 Fit the model without calibration or test rows; marginal coverage requires
 exchangeable calibration and future observations. The

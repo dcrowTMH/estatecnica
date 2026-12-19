@@ -473,3 +473,55 @@ def plot_bootstrap_distribution(result: BootstrapResult,
     if show:
         plt.show()
     return ax
+
+
+def plot_missing_summary(summary: pd.DataFrame, ax: Optional[Axes] = None,
+                         show: bool = True) -> Axes:
+    """Plot the missing fraction returned by ``missing_summary``."""
+    if not isinstance(summary, pd.DataFrame) or "missing_fraction" not in summary:
+        raise ValueError("summary must come from missing_summary")
+    if ax is None:
+        _, ax = plt.subplots()
+    ax.bar(summary.index.astype(str), summary["missing_fraction"])
+    ax.set(ylabel="Missing fraction", ylim=(0, 1))
+    ax.tick_params(axis="x", rotation=45)
+    if show:
+        plt.show()
+    return ax
+
+
+def plot_missing_matrix(X: pd.DataFrame, max_rows=200,
+                        ax: Optional[Axes] = None, show: bool = True) -> Axes:
+    """Show a bounded sample of row-by-column missingness flags."""
+    if not isinstance(X, pd.DataFrame) or X.empty or not X.columns.is_unique:
+        raise ValueError("X must be a nonempty DataFrame with unique columns")
+    if not isinstance(max_rows, int) or isinstance(max_rows, bool) or max_rows < 1:
+        raise ValueError("max_rows must be a positive integer")
+    flags = X.iloc[:max_rows].isna().to_numpy(dtype=int)
+    if ax is None:
+        _, ax = plt.subplots()
+    ax.imshow(flags, aspect="auto", cmap="Greys", vmin=0, vmax=1)
+    ax.set(xticks=np.arange(X.shape[1]), xticklabels=X.columns,
+           xlabel="Feature", ylabel="Row", title=f"Missingness: first {len(flags)} rows")
+    ax.tick_params(axis="x", rotation=45)
+    if show:
+        plt.show()
+    return ax
+
+
+def plot_missing_correlation(corr: pd.DataFrame, ax: Optional[Axes] = None,
+                             show: bool = True) -> Axes:
+    """Heatmap of pairwise missingness-indicator correlations."""
+    if (not isinstance(corr, pd.DataFrame) or corr.empty or
+            not corr.index.equals(corr.columns)):
+        raise ValueError("corr must be a square named correlation DataFrame")
+    if ax is None:
+        _, ax = plt.subplots()
+    image = ax.imshow(corr.to_numpy(dtype=float), cmap="coolwarm", vmin=-1, vmax=1)
+    ax.set(xticks=np.arange(len(corr)), yticks=np.arange(len(corr)),
+           xticklabels=corr.columns, yticklabels=corr.index)
+    ax.figure.colorbar(image, ax=ax, label="Missingness correlation")
+    ax.tick_params(axis="x", rotation=45)
+    if show:
+        plt.show()
+    return ax
