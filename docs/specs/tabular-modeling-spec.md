@@ -198,6 +198,33 @@ normal independent observations. They do not change or remove the data.
 `show=False`; the Q–Q plot compares with a normal reference. These univariate
 tools are not applied blindly to raw autocorrelated time series.
 
+## Linear Regression
+
+`make_linear_regression(scale=True)` returns an unfitted numeric scikit-learn
+pipeline. Scaling is learned on training rows in every CV fold. For missing or
+categorical features, add a train-fitted preprocessing pipeline before the model.
+
+`split_regression_data` randomly partitions independent rows. Its test and
+validation sizes refer to fractions of the full data, and pandas indices are
+preserved. For grouped or ordered observations, supply a suitable splitter to
+`cross_validate_regressor`; integer `cv` uses shuffled K-fold and rejects
+groups. `compare_regressors` summarizes CV folds, while
+`compare_regressors_on_validation` fits fresh clones on training rows and
+scores an explicit validation set. Use the test partition once after selection.
+
+`fit_ols_summary` preserves the classical OLS covariance default. Optional
+`cov_type="HC3"` gives heteroskedasticity-robust intervals. `"HAC"` requires
+`cov_kwds={"maxlags": ...}` and rows already in meaningful sequential order.
+Its VIF values screen collinearity; the intercept has no VIF. The summary
+requires a full-rank numeric design with finite aligned pandas inputs.
+`ols_influence_diagnostics` returns leverage, studentized residuals, Cook's D,
+and screening flags, while `ols_assumption_tests` reports Breusch–Pagan,
+Jarque–Bera, Durbin–Watson, and condition number. These are diagnostics, not
+proof that OLS assumptions hold. `regression_metrics` adds sMAPE and maximum
+error; adjusted R² is returned only when `n_features` is given. The three
+regression plots accept `show=False` and return axes. See the
+[regression notebook](../../notebooks/showcase/tabular/basic_regression.ipynb).
+
 ## Verification and Examples
 
 - Tests: `tests/tabular/test_classification.py`, `test_clustering.py`,

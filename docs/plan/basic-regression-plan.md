@@ -94,6 +94,14 @@ Add a clean, dual-purpose **linear regression** capability to `estatecnica.tabul
 
 ## Verification Plan
 
+Implementation status (2026-12-20): Core regression inference, prediction,
+validation, plotting, tests, specification, and notebook are implemented.
+The initial increment uses random independent-row splitting without automatic
+target quantile stratification; callers should choose an explicit splitter
+when continuous-target balance or row order matters. Breusch–Pagan and
+Jarque–Bera are included; White and Shapiro remain optional extensions.
+
+
 ```bash
 uv run python -m unittest tests.tabular.test_regression -v
 uv run python -m unittest tests.tabular.test_plotting -v

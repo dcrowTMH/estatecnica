@@ -71,6 +71,14 @@ threshold and requires all looks to be declared in advance.
 zero-actual policy. See the [shared input contract](docs/specs/input-contract.md)
 for data and validation boundaries.
 
+For linear regression, `make_linear_regression` keeps numeric scaling inside
+each training fold. `split_regression_data` creates train, optional validation,
+and test partitions; `cross_validate_regressor`, `compare_regressors`, and
+`compare_regressors_on_validation` support model selection before evaluating
+the untouched test set. `fit_ols_summary` supports HC3 and explicitly ordered
+HAC covariance, VIF, and coefficient intervals for inference. See the
+[regression notebook](notebooks/showcase/tabular/basic_regression.ipynb).
+
 Notebook layout:
 
 - `notebooks/showcase/time_series/` for time-series walkthroughs
