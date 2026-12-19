@@ -15,10 +15,87 @@ from sklearn.metrics import (
     silhouette_samples,
 )
 from statsmodels.graphics.gofplots import qqplot
+from scipy import stats
 
 from .outliers import _series
 from estatecnica.core import BootstrapResult
 from .stats_tests import ecdf_with_bands, lowess_smooth
+from .regression import OlsSummaryResult
+
+
+def _finite_pair(left, right):
+    a, b = np.asarray(left, dtype=float), np.asarray(right, dtype=float)
+    if a.ndim != 1 or b.shape != a.shape or len(a) < 2 or not (np.isfinite(a).all() and np.isfinite(b).all()):
+        raise ValueError("inputs must be matching finite vectors with at least two rows")
+    return a, b
+
+
+def plot_predicted_vs_actual(y_true, y_pred, ax=None, show=True) -> Axes:
+    """Show prediction agreement against the identity line."""
+    actual, predicted = _finite_pair(y_true, y_pred)
+    if ax is None:
+        _, ax = plt.subplots()
+    low, high = min(actual.min(), predicted.min()), max(actual.max(), predicted.max())
+    ax.scatter(actual, predicted, alpha=0.7)
+    ax.plot([low, high], [low, high], color="black", linestyle="--")
+    ax.set(xlabel="Actual", ylabel="Predicted")
+    if show:
+        plt.show()
+    return ax
+
+
+def plot_coefficient_intervals(summary: OlsSummaryResult, exclude_intercept=True,
+                               ax=None, show=True) -> Axes:
+    """Plot OLS coefficient estimates and confidence intervals."""
+    if not isinstance(summary, OlsSummaryResult):
+        raise ValueError("summary must be an OlsSummaryResult")
+    coefficients = summary.coefficients.drop(index="const", errors="ignore") if exclude_intercept else summary.coefficients
+    if coefficients.empty:
+        raise ValueError("no coefficients remain to plot")
+    if ax is None:
+        _, ax = plt.subplots()
+    positions = np.arange(len(coefficients))
+    estimates = coefficients["estimate"].to_numpy()
+    errors = np.vstack((estimates - coefficients["ci_lower"].to_numpy(),
+                        coefficients["ci_upper"].to_numpy() - estimates))
+    ax.errorbar(estimates, positions, xerr=errors, fmt="o", capsize=3)
+    ax.axvline(0, color="black", linestyle="--")
+    ax.set(yticks=positions, yticklabels=coefficients.index.tolist(), xlabel="Coefficient")
+    if show:
+        plt.show()
+    return ax
+
+
+def plot_regression_diagnostics(fitted, residuals, leverage=None,
+                                cooks_distance=None, axes=None, show=True):
+    """Plot residual, Q-Q, scale-location, and influence diagnostics."""
+    fit, resid = _finite_pair(fitted, residuals)
+    if axes is None:
+        _, axes = plt.subplots(2, 2, figsize=(10, 8))
+    axes = np.asarray(axes)
+    if axes.shape != (2, 2):
+        raise ValueError("axes must have shape (2, 2)")
+    scale = resid.std(ddof=1)
+    standardized = resid / scale if scale > 0 else np.zeros_like(resid)
+    axes[0, 0].scatter(fit, resid)
+    axes[0, 0].axhline(0, color="black", linestyle="--")
+    axes[0, 0].set(xlabel="Fitted", ylabel="Residual", title="Residuals vs fitted")
+    stats.probplot(resid, dist="norm", plot=axes[0, 1])
+    axes[0, 1].set_title("Normal Q-Q")
+    axes[1, 0].scatter(fit, np.sqrt(np.abs(standardized)))
+    axes[1, 0].set(xlabel="Fitted", ylabel="√|standardized residual|", title="Scale-location")
+    if leverage is not None:
+        lev, cook = _finite_pair(leverage, cooks_distance if cooks_distance is not None else np.zeros(len(fit)))
+        if len(lev) != len(fit):
+            raise ValueError("leverage and fitted lengths must match")
+        axes[1, 1].scatter(lev, standardized, c=cook, cmap="viridis")
+        axes[1, 1].set(xlabel="Leverage", ylabel="Standardized residual", title="Influence (color: Cook's D)")
+    else:
+        axes[1, 1].scatter(np.arange(len(fit)), standardized)
+        axes[1, 1].set(xlabel="Observation", ylabel="Standardized residual", title="Residual order")
+    if show:
+        plt.show()
+    return axes
 
 
 def plot_knn_neighbor_scores(

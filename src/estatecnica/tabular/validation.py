@@ -6,7 +6,109 @@ import numpy as np
 import pandas as pd
 from sklearn.base import clone
 from sklearn.metrics import balanced_accuracy_score, f1_score
-from sklearn.model_selection import StratifiedKFold, cross_validate, train_test_split
+from sklearn.model_selection import KFold, StratifiedKFold, cross_validate, train_test_split
+
+from .regression import regression_metrics
+
+
+class RegressionSplit(NamedTuple):
+    """Training, optional validation, and untouched test partitions."""
+
+    X_train: Any
+    X_validation: Any
+    X_test: Any
+    y_train: Any
+    y_validation: Any
+    y_test: Any
+
+
+def _check_regression_rows(X, y):
+    if len(X) != len(y) or len(X) < 2:
+        raise ValueError("X and y must have matching rows and at least two observations")
+    if isinstance(X, (pd.DataFrame, pd.Series)) and isinstance(y, pd.Series):
+        if not X.index.equals(y.index):
+            raise ValueError("X and y pandas indices must match in the same order")
+    values = np.asarray(y, dtype=float)
+    if values.ndim != 1 or not np.isfinite(values).all():
+        raise ValueError("y must be a finite one-dimensional numeric vector")
+
+
+def split_regression_data(X, y, test_size=0.2, validation_size=None,
+                          random_state=42) -> RegressionSplit:
+    """Randomly split independent rows; sizes refer to the full dataset."""
+    _check_regression_rows(X, y)
+    if not 0 < test_size < 1:
+        raise ValueError("test_size must be between 0 and 1")
+    if validation_size is not None and not 0 < validation_size < 1 - test_size:
+        raise ValueError("validation_size must leave training rows")
+    try:
+        X_dev, X_test, y_dev, y_test = train_test_split(
+            X, y, test_size=test_size, random_state=random_state)
+        if validation_size is None:
+            return RegressionSplit(X_dev, None, X_test, y_dev, None, y_test)
+        X_train, X_val, y_train, y_val = train_test_split(
+            X_dev, y_dev, test_size=validation_size / (1 - test_size),
+            random_state=random_state)
+    except ValueError as exc:
+        raise ValueError(f"split sizes need more rows: {exc}") from exc
+    return RegressionSplit(X_train, X_val, X_test, y_train, y_val, y_test)
+
+
+def _regression_folds(X, y, cv, groups, random_state):
+    _check_regression_rows(X, y)
+    if groups is not None and len(groups) != len(X):
+        raise ValueError("groups must match X rows")
+    if isinstance(cv, int) and not isinstance(cv, bool):
+        if cv < 2 or cv > len(X):
+            raise ValueError("cv must be between 2 and the row count")
+        if groups is not None:
+            raise ValueError("groups require a group-aware CV splitter")
+        splitter = KFold(n_splits=cv, shuffle=True, random_state=random_state)
+    elif hasattr(cv, "split"):
+        splitter = cv
+    else:
+        raise ValueError("cv must be an integer or a splitter with a split method")
+    folds = list(splitter.split(X, y, groups))
+    if len(folds) < 2:
+        raise ValueError("cv must produce at least two folds")
+    return folds
+
+
+def cross_validate_regressor(model, X, y, cv=5, random_state=42,
+                             scoring=None, groups=None) -> pd.DataFrame:
+    """Score fresh estimators on each training-data fold."""
+    folds = _regression_folds(X, y, cv, groups, random_state)
+    metrics = ({"rmse": "neg_root_mean_squared_error", "mae": "neg_mean_absolute_error",
+                "r2": "r2"} if scoring is None else _scoring_map(scoring))
+    scores = cross_validate(model, X, y, cv=folds, scoring=metrics, error_score="raise")
+    result = pd.DataFrame({"fold": np.arange(1, len(folds) + 1),
+                           "n_train": [len(train) for train, _ in folds],
+                           "n_validation": [len(val) for _, val in folds]})
+    for name in metrics:
+        values = scores[f"test_{name}"]
+        result[name] = -values if scoring is None and name in ("rmse", "mae") else values
+    return result
+
+
+def compare_regressors_on_validation(models: Mapping[str, Any], X_train, y_train,
+                                     X_validation, y_validation) -> pd.DataFrame:
+    """Fit model clones on training rows and score a separate validation set."""
+    if not models:
+        raise ValueError("models must contain at least one named estimator")
+    _check_regression_rows(X_train, y_train)
+    _check_regression_rows(X_validation, y_validation)
+    rows = []
+    for name, model in models.items():
+        row = {"model": name, "status": "ok", "error": None}
+        try:
+            prediction = clone(model).fit(X_train, y_train).predict(X_validation)
+            scores = regression_metrics(y_validation, prediction)
+            row.update({metric: scores[metric] for metric in ("rmse", "mae", "r2")})
+        except (ValueError, RuntimeError) as exc:
+            row.update(status="failed", error=str(exc).splitlines()[0],
+                       rmse=float("nan"), mae=float("nan"), r2=float("nan"))
+        rows.append(row)
+    return pd.DataFrame(rows)
 
 
 class ClassificationSplit(NamedTuple):

@@ -20,7 +20,27 @@ from sklearn.model_selection import cross_validate
 
 from .classification import make_knn_classifier
 from .clustering import make_kmeans
-from .validation import _scoring_map, _validation_folds
+from .validation import _scoring_map, _validation_folds, cross_validate_regressor
+
+
+def compare_regressors(models: Mapping[str, Any], X, y, cv=5,
+                       scoring=None, groups=None) -> pd.DataFrame:
+    """Summarize regression CV scores; failed candidates remain visible."""
+    if not models:
+        raise ValueError("models must contain at least one named estimator")
+    rows = []
+    for name, model in models.items():
+        row = {"model": name, "status": "ok", "error": None}
+        try:
+            folds = cross_validate_regressor(model, X, y, cv=cv,
+                                             scoring=scoring, groups=groups)
+            for metric in folds.columns.difference(["fold", "n_train", "n_validation"]):
+                row[f"{metric}_mean"] = float(folds[metric].mean())
+                row[f"{metric}_std"] = float(folds[metric].std(ddof=0))
+        except (ValueError, RuntimeError) as exc:
+            row.update(status="failed", error=str(exc).splitlines()[0])
+        rows.append(row)
+    return pd.DataFrame(rows)
 
 
 def classification_metrics(y_true, y_pred) -> Dict[str, Any]:
