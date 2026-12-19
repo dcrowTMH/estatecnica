@@ -6,6 +6,9 @@ __pycache__
 .env
 AGENTS.md
 docs/*
+!docs/plan/
+docs/plan/*
+!docs/plan/2026-12-19-plan-review.md
 !docs/specs/
 docs/specs/*
 !docs/specs/repo-structure-spec.md
