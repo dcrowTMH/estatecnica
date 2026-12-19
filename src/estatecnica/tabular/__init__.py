@@ -29,6 +29,7 @@ from .outliers import (
     outlier_report,
 )
 from .stats_tests import simulate_one_sample_ttest
+from .transforms import TrendDetrender
 from .uncertainty import conformal_regression_intervals
 from .validation import (
     ClassificationSplit,
@@ -44,6 +45,7 @@ __all__ = [
     "ESDResult",
     "GrubbsResult",
     "OutlierClipper",
+    "TrendDetrender",
     "add_outlier_flags",
     "binary_probability_metrics",
     "binary_threshold_scores",
