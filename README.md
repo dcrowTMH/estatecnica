@@ -8,10 +8,11 @@ and clustering workflows.
 The codebase is being refactored from notebook-oriented exploration into a cleaner
 package structure so the utilities are easier to maintain, extend, and reuse.
 
-`time_series` provides analysis and forecasting helpers. `tabular` provides a
-one-sample t-test simulation and classification and clustering workflows.
-`categorical` and `core` are reserved for future reusable code. The statistics
-notebooks still contain exploratory work.
+`time_series` provides analysis and forecasting helpers. `tabular` provides
+numeric inference, classification, and clustering workflows. `categorical`
+provides contingency and proportion tests. `core` contains shared inference
+result types and input checks. The older statistics notebooks remain
+exploratory examples.
 
 The notebooks are mainly used as showcase material and as reminders of how the
 features should be used.
@@ -87,6 +88,40 @@ tests, and train-fitted clipping inside classification cross-validation. Flags
 prompt investigation; the helpers do not delete observations. Grubbs and ESD
 require approximately normal, independent observations. The fitted clipper
 learns bounds only from training data.
+
+Numeric inference helpers include Welch's two-sample t-test, Mann–Whitney,
+Welch ANOVA, Friedman, post-hoc group comparisons, bootstrap intervals, and
+ECDF bands. Categorical helpers include exact binomial, two-proportion,
+chi-square, Fisher, McNemar, and Cochran's Q tests. Tests return structured
+results with statistics, p-values, sample sizes, and effect or interval
+estimates where defined. Inputs must be finite; paired pandas Series must
+have matching indices. Missing values require an explicit preprocessing
+decision. See the [inference notebook](notebooks/showcase/statistics/parametric_vs_nonparametric.ipynb)
+and [implementation plan](docs/plan/parametric-nonparametric-plan.md).
+
+For example, compare independent groups using distinct estimands:
+
+```python
+from estatecnica.tabular import mann_whitney_test, two_sample_ttest
+
+group_a = [2, 3, 4, 5, 6]
+group_b = [1, 2, 3, 4, 5]
+welch = two_sample_ttest(group_a, group_b)
+rank = mann_whitney_test(group_a, group_b, seed=42)
+print(welch.ci_estimand, welch.ci_lower, welch.ci_upper)  # mean_difference
+print(rank.effect_size, rank.details["cliffs_delta"])  # probability of superiority
+```
+
+`mann_whitney_test` uses independent percentile bootstrap samples for its
+probability-of-superiority interval. `wilcoxon_signed_rank_test` resamples
+paired differences for a Hodges–Lehmann pseudomedian interval and reports a
+rank-biserial effect in `details`. Signed-rank inference assumes a symmetric
+distribution of paired differences; `sign_test` does not require that
+symmetry. These bootstrap intervals are approximate and seeded for
+reproducibility. One-sample proportions offer `method="exact"` (default) or
+`method="ztest"`; their reported interval uses the Wilson score method. See
+the [inference API guide](docs/specs/inference-guide.md) for paired, multi-group,
+categorical, and simulation examples.
 
 ## Environment
 

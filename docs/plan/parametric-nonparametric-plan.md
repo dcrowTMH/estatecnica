@@ -1,7 +1,7 @@
 # Parametric & Non-Parametric Statistical Methods Plan
 
 Date: 2026-12-19
-Status: Draft for review (no implementation started)
+Status: Core inference and reviewed follow-up increment implemented; broader extensions remain planned
 Target Domains: `estatecnica.core`, `estatecnica.tabular`, `estatecnica.categorical`
 
 ## Goal Description
@@ -9,6 +9,28 @@ Target Domains: `estatecnica.core`, `estatecnica.tabular`, `estatecnica.categori
 Build a comprehensive, reusable **parametric and non-parametric inference** layer across `estatecnica`—populating the structural placeholders in `core/` and `categorical/`, expanding `tabular/stats_tests.py` beyond `simulate_one_sample_ttest`, and promoting the remaining exploratory simulations from [basic_stat_test_simulation.ipynb](../../notebooks/showcase/statistics/basic_stat_test_simulation.ipynb) and [categorial_stat_test_simulation.ipynb](../../notebooks/showcase/statistics/categorial_stat_test_simulation.ipynb) into tested library code.
 
 Every test returns a structured result dataclass containing the test statistic, $p$-value, **effect size**, **confidence interval** (where applicable), sample sizes, and assumption diagnostics—rather than bare $p$-values or print-only output.
+
+## Implementation Progress
+
+Implemented in `core`, `tabular`, and `categorical`: shared result types and
+validation; one- and two-sample numeric tests; rank tests; Welch ANOVA,
+Kruskal–Wallis, Friedman, and Tukey/Games–Howell/Dunn/paired Wilcoxon
+comparisons; correlation and resampling helpers; contingency, proportion,
+Fisher, McNemar, and Cochran tests; optional plotting helpers. The new
+showcase notebook uses stable package imports. Adjusted Pearson residuals
+are returned for chi-square independence.
+
+Seeded z-test, Welch t-test, exact-binomial, chi-square goodness-of-fit, and
+chi-square independence simulations are now available as package helpers.
+The reviewed follow-up increment adds rank-based effect estimates and seeded
+intervals, explicit interval estimands and methods, Fisher ANOVA omega-squared,
+proportion test choices, two-sample proportion simulation, and reference cases
+for edge behavior. Both older simulation notebooks now call package helpers
+for their calculations and execute successfully. The original broad comparison
+table below remains a longer-term roadmap: repeated-measures ANOVA, Nemenyi,
+and additional exact interval variants are not yet implemented.
+The guided comparison helper currently returns both methods and diagnostics;
+it does not choose a test automatically based on diagnostic p-values.
 
 ---
 
@@ -28,11 +50,11 @@ Every test returns a structured result dataclass containing the test statistic, 
 
 ---
 
-## User Review Required
+## Decisions Already Reflected in Code
 
 > [!IMPORTANT]
-> **Populating `core/` and `categorical/` Structural Placeholders**:
-> Currently `src/estatecnica/core/` and `src/estatecnica/categorical/` are 1-line placeholders. Implementing shared result dataclasses (`StatTestResult`, `GroupComparisonResult`, `CategoricalTestResult`) in `core/types.py` and building `categorical/` avoids duplicating result contracts across `tabular`, `categorical`, and `experiments`.
+> **Shared `core/` and categorical modules**:
+> `core/types.py` now defines `StatTestResult`, `PostHocResult`, `BootstrapResult`, and `CategoricalTestResult`; `categorical/` contains reusable tests and plots. Future methods should use these result contracts instead of creating parallel ones.
 
 > [!IMPORTANT]
 > **Relationship with `design-of-experiment-plan.md`**:
@@ -44,11 +66,99 @@ Every test returns a structured result dataclass containing the test statistic, 
 
 ---
 
-## Open Questions
+## Reviewed Implementation Increment (implemented)
 
-1. **Shared `core/` Adoption**: Confirm placing `StatTestResult` / validation helpers in `src/estatecnica/core/` so `tabular.stats_tests`, `categorical.stats_tests`, and future `experiments` share one result schema?
-2. **Guided `compare_groups` Wrapper**: Would you like an assumption-guided helper (e.g., `compare_two_groups(x, y, paired=False, auto_select=True)`) that runs normality/variance checks and returns both the diagnostic findings and recommended test result, or keep every test strictly explicit (or provide both)?
-3. **Simulation Helpers Promotion**: Confirm promoting all remaining notebook simulations (`z_test`, two-sample `t_test`, one/two-sample `proportion_test`, `chi2_independence`, `chi2_gof`) into `tabular/stats_tests.py` and `categorical/stats_tests.py` and rewiring [basic_stat_test_simulation.ipynb](../../notebooks/showcase/statistics/basic_stat_test_simulation.ipynb) and [categorial_stat_test_simulation.ipynb](../../notebooks/showcase/statistics/categorial_stat_test_simulation.ipynb) to import from `estatecnica`?
+The shared core types and most named tests were built first. The following
+increment completed their statistical contracts before adding another broad
+family of tests.
+
+### 1. Audit existing results and edge cases
+
+- Make every returned interval identify its estimand and method. For example,
+  the two-sample Welch interval estimates the difference in means, whereas
+  the Mann–Whitney effect is a probability of superiority. Do not imply that
+  both intervals estimate the same quantity.
+- Check one-sided alternatives against interval direction and confidence
+  level. Return `-inf` or `inf` for an unbounded side where appropriate.
+- Validate degenerate data before constructing results: constant samples,
+  all-tied rank data, zero discordant pairs, empty contingency margins,
+  zero pooled proportion variance, and bootstrap distributions that yield
+  undefined BCa limits. Raise an informative `ValueError` or return an
+  explicit warning when a method remains meaningful.
+- Keep strict paired alignment: equal lengths and identical pandas indices.
+  Missing rows must be handled by the caller before testing.
+- Correct `PostHocResult` semantics: Tukey and Games–Howell p-values already
+  control the comparison family; Dunn and paired Wilcoxon use the requested
+  Holm, Bonferroni, or BH adjustment. Define `diff` as `group_b - group_a`
+  for mean comparisons, mean-rank difference for Dunn, and median paired
+  difference for Wilcoxon.
+
+**Acceptance checks:** compare statistics, p-values, effect estimates, and
+interval limits against direct SciPy/statsmodels calls and fixed reference
+cases. Add tests for ties, zero counts, one-sided tests, invalid parameters,
+and reproducible random seeds. Keep `uv run python -m unittest discover -s
+tests` passing.
+
+### 2. Complete effect sizes and intervals
+
+- Add matched-pairs rank-biserial correlation and the Hodges–Lehmann
+  pseudomedian to signed-rank results. Make the symmetry assumption explicit;
+  the sign test remains the alternative when symmetry is not defensible.
+- Add Cliff's delta (`2 * probability_superiority - 1`) to the independent
+  rank comparison, while preserving probability of superiority as the main
+  effect. Report an independent-samples Hodges–Lehmann shift only with a
+  location-shift interpretation, not as a universal median difference.
+- Add interval estimates for rank effects using paired or independent
+  bootstrap resampling as appropriate, with a `seed`, a documented interval
+  method, and clear handling of degenerate resamples. Do not label bootstrap
+  intervals as exact.
+- Add Fisher one-way ANOVA omega-squared. Keep Welch's descriptive eta-squared
+  distinct from an inferential Welch-specific effect measure. Keep Kendall's
+  W for Friedman.
+- Preserve absent intervals as `None` rather than inventing a numerical CI
+  for tests where the implementation does not support one.
+
+**Acceptance checks:** hand-calculated small examples for rank-biserial,
+Cliff's delta, pseudomedian, and omega-squared; seeded bootstrap repeatability;
+paired resampling retains the original pairs.
+
+### 3. Finish categorical inference and simulations
+
+- Make one-sample proportion tests expose an explicit exact-binomial or
+  asymptotic test choice while documenting the Wilson interval separately.
+  Keep two-sample z-test plus Newcombe difference interval as the default,
+  with a clear path to Fisher exact for small 2x2 tables.
+- Check contingency expected counts and adjusted Pearson residuals, including
+  sparse-table warnings and zero-margin failures. Retain observed category
+  labels throughout results and plots.
+- Add a seeded two-sample proportion simulation. Record invalid asymptotic
+  draws explicitly rather than silently counting them as non-rejections.
+- Compare promoted simulation outputs with the two exploratory notebooks,
+  then replace duplicate notebook functions with stable package imports.
+  Preserve the notebooks as teaching examples.
+
+**Acceptance checks:** exact-binomial and Newcombe reference cases,
+standardized residual calculation, null simulation rejection rates within a
+predeclared Monte Carlo tolerance, and successful execution of both older
+notebooks plus the new showcase.
+
+### 4. Public API, examples, and completion criteria
+
+- Split the current broad `tests/test_inference_foundation.py` coverage into
+  focused `tests/core/`, `tests/tabular/`, and `tests/categorical/` cases once
+  contracts stabilize. Document assumptions, estimands, interval methods,
+  and finite-sample limitations beside each public function.
+- Update README and the repository spec to show a two-group comparison,
+  a paired comparison, a multi-group post-hoc workflow, and a categorical
+  example. Plot functions must accept `show=False` and return axes.
+- Execute the three statistics notebooks with `uv run jupyter nbconvert`
+  and run the full test suite. Mark this plan complete only after the old
+  notebooks use package imports and the public API is documented and tested.
+
+**Default design choice:** keep `compare_two_groups` as a side-by-side report
+of prespecified tests and diagnostics. Do not automatically select a test
+from a Shapiro or Levene p-value: that would add an unplanned testing step and
+hide the analysis decision.
 
 ---
 

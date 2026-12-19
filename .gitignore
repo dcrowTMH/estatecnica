@@ -15,4 +15,5 @@ docs/specs/*
 !docs/specs/tabular-modeling-spec.md
 !docs/specs/tabular-notebook-agent-guide.md
 !docs/specs/input-contract.md
+!docs/specs/inference-guide.md
 *.egg-info/

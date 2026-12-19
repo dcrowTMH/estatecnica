@@ -67,7 +67,8 @@ Optional domain modules:
 
 ## Shared Layer
 
-`src/estatecnica/core/` is reserved for cross-domain concerns such as:
+`src/estatecnica/core/` contains shared inference results and input validation,
+and remains the home for cross-domain concerns such as:
 
 - shared exception types
 - shared validation helpers
@@ -96,7 +97,10 @@ Time-series-specific assumptions must not be moved into `core/`.
   and plotting.
 - `tabular` provides a t-test simulation, SVM and KNN classification,
   K-means clustering, model-selection summaries, and plotting.
-- `categorical` and `core` are currently structural placeholders.
+- `categorical` provides reusable contingency, proportion, and paired binary
+  tests plus plotting helpers; `core` provides shared result types and
+  validation. Further statistical methods remain tracked in
+  [the inference plan](../plan/parametric-nonparametric-plan.md).
 - the legacy `time_series_analysis/` reference tree has been removed after migration
 
 The tabular model API and notebook usage contract are described in
