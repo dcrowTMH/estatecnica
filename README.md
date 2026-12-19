@@ -16,6 +16,40 @@ notebooks still contain exploratory work.
 The notebooks are mainly used as showcase material and as reminders of how the
 features should be used.
 
+Sequential time-series monitoring includes baseline-fitted mean CUSUM and
+EWMA charts. `cusum_detect` and `ewma_chart` accept separate historical
+baseline and later monitoring Series. Both require at least 30 baseline
+observations by default (`min_baseline_size` is adjustable). Use
+`baseline_diagnostics` to inspect trend and autocorrelation, and
+`calibrate_cusum_limit` to choose a CUSUM threshold `h` for a specified
+monitoring horizon and target false-signal probability. Calibration simulates
+independent Gaussian in-control data, so the estimated probability depends on
+those assumptions. `k` controls how quickly the running CUSUM accumulates; `h` is
+the alarm threshold. `CusumMonitor` and `EwmaMonitor` preserve state for
+sequential `update(timestamp, value)` calls. Results expose timestamped traces,
+alarmed rows, and distinct alarm events. `evaluate_online_alarms` counts false
+alarm events and reports detection delay in observations and elapsed time
+against a known synthetic change. See the
+[change detection notebook](notebooks/showcase/time_series/change_detection.ipynb).
+These first detectors assume independent observations and hold their baseline
+parameters fixed. Residual monitoring and offline segmentation are planned
+separately.
+
+For tabular data, `missingness_associations(X, target_col)` reports exploratory
+tests between a column's missingness and other observed columns; it cannot
+identify MAR or rule out MNAR. `conformal_regression_intervals(fitted_model,
+X_cal, y_cal, X_test, alpha=0.1)` returns split-conformal regression intervals.
+Fit the model without calibration or test rows; marginal coverage requires
+exchangeable calibration and future observations. The
+[dated plan review](docs/plan/2026-12-19-plan-review.md) records remaining
+follow-up work.
+
+Time-coordinate helpers include `make_fourier_features` (explicit elapsed-time
+or observation-period basis), `future_time_index` (requires a known or supplied
+frequency), and `rolling_origin_folds` (optional training/validation gap).
+`TrendDetrender` fits a trend against a numeric time column or DatetimeIndex
+and uses that same coordinate when transforming future chunks.
+
 Notebook layout:
 
 - `notebooks/showcase/time_series/` for time-series walkthroughs
