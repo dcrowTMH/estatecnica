@@ -50,6 +50,26 @@ frequency), and `rolling_origin_folds` (optional training/validation gap).
 `TrendDetrender` fits a trend against a numeric time column or DatetimeIndex
 and uses that same coordinate when transforming future chunks.
 
+`estatecnica.probability.fitted_distribution_gof` calibrates a continuous
+distribution test by refitting parameters in Monte Carlo samples;
+`compare_sampling_methods` reports repeated MC and Latin-hypercube integration
+errors without requiring either method to win every repetition. In tabular
+workflows, `grouped_permutation_importance` can shuffle correlated predictors
+together, while `nested_selection_scores` evaluates feature selection and
+tuning inside each outer validation fold. These are predictive diagnostics,
+not post-selection coefficient inference.
+
+`estatecnica.experiments` separates pre-experiment sample-size planning from
+post-experiment Welch mean differences and Mann–Whitney probability of
+superiority. Its fixed-look alpha schedule uses a conservative Bonferroni
+threshold and requires all looks to be declared in advance.
+`estatecnica.optimization.solve_lp` returns LP right-hand-side marginals;
+`solve_milp` returns the integer solution, bound, and gap without LP duals.
+`fit_ols_summary` reports training-fit statistics, while
+`regression_metrics` reports held-out RMSE, MAE, R², and MAPE under an explicit
+zero-actual policy. See the [shared input contract](docs/specs/input-contract.md)
+for data and validation boundaries.
+
 Notebook layout:
 
 - `notebooks/showcase/time_series/` for time-series walkthroughs
