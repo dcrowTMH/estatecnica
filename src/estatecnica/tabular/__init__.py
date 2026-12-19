@@ -17,6 +17,7 @@ from .classification import (
     make_svm_classifier,
 )
 from .clustering import make_kmeans
+from .missing import missingness_associations
 from .outliers import (
     ESDResult,
     GrubbsResult,
@@ -28,6 +29,7 @@ from .outliers import (
     outlier_report,
 )
 from .stats_tests import simulate_one_sample_ttest
+from .uncertainty import conformal_regression_intervals
 from .validation import (
     ClassificationSplit,
     compare_classifiers_on_validation,
@@ -48,6 +50,7 @@ __all__ = [
     "classification_metrics",
     "compare_classifiers",
     "compare_classifiers_on_validation",
+    "conformal_regression_intervals",
     "cross_validate_classifier",
     "generalized_esd_test",
     "grubbs_test",
@@ -59,6 +62,7 @@ __all__ = [
     "make_knn_classifier",
     "make_logistic_classifier",
     "make_svm_classifier",
+    "missingness_associations",
     "outlier_flags",
     "outlier_report",
     "simulate_one_sample_ttest",
