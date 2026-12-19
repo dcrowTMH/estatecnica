@@ -17,6 +17,8 @@ from sklearn.metrics import (
 from statsmodels.graphics.gofplots import qqplot
 
 from .outliers import _series
+from estatecnica.core import BootstrapResult
+from .stats_tests import ecdf_with_bands, lowess_smooth
 
 
 def plot_knn_neighbor_scores(
@@ -321,6 +323,76 @@ def plot_outlier_qq(values, ax: Optional[Axes] = None, show: bool = True) -> Axe
         _, ax = plt.subplots()
     qqplot(numeric, line="q", ax=ax)
     ax.set(title=f"Normal Q–Q: {series.name or 'Value'}")
+    if show:
+        plt.show()
+    return ax
+
+
+def plot_group_comparison(groups, labels=None, ax: Optional[Axes] = None,
+                          show: bool = True) -> Axes:
+    """Show group distributions with boxplots and individual observations."""
+    from estatecnica.core import validate_groups
+    samples = validate_groups(*groups)
+    if labels is None:
+        labels = [f"Group {i + 1}" for i in range(len(samples))]
+    if len(labels) != len(samples):
+        raise ValueError("labels must match the number of groups")
+    if ax is None:
+        _, ax = plt.subplots()
+    ax.boxplot(samples, tick_labels=labels)
+    for position, sample in enumerate(samples, 1):
+        ax.scatter(np.full(len(sample), position), sample, alpha=0.55, s=18)
+    ax.set(ylabel="Value")
+    if show:
+        plt.show()
+    return ax
+
+
+def plot_ecdf_bands(values, alpha=0.05, ax: Optional[Axes] = None,
+                    show: bool = True) -> Axes:
+    """Plot an empirical CDF with DKW confidence bands."""
+    frame = ecdf_with_bands(values, alpha=alpha)
+    if ax is None:
+        _, ax = plt.subplots()
+    ax.step(frame.value, frame.ecdf, where="post", label="ECDF")
+    ax.fill_between(frame.value, frame.dkw_lower, frame.dkw_upper,
+                    step="post", alpha=0.2, label="DKW band")
+    ax.set(xlabel="Value", ylabel="Cumulative probability", ylim=(0, 1))
+    ax.legend()
+    if show:
+        plt.show()
+    return ax
+
+
+def plot_lowess_fit(x, y, frac=0.3, ax: Optional[Axes] = None,
+                    show: bool = True) -> Axes:
+    """Plot observations and their exploratory LOWESS fit."""
+    from estatecnica.core import validate_paired_1d
+    first, second = validate_paired_1d(x, y)
+    curve = lowess_smooth(first, second, frac=frac)
+    if ax is None:
+        _, ax = plt.subplots()
+    ax.scatter(first, second, s=20, alpha=0.5, label="Observed")
+    ax.plot(curve.x, curve.fitted, label="LOWESS")
+    ax.set(xlabel="x", ylabel="y")
+    ax.legend()
+    if show:
+        plt.show()
+    return ax
+
+
+def plot_bootstrap_distribution(result: BootstrapResult,
+                                ax: Optional[Axes] = None, show: bool = True) -> Axes:
+    """Plot bootstrap estimates and the interval returned by ``bootstrap_ci``."""
+    if not isinstance(result, BootstrapResult) or not result.distribution:
+        raise ValueError("result must come from bootstrap_ci")
+    if ax is None:
+        _, ax = plt.subplots()
+    ax.hist(result.distribution, bins="auto", alpha=0.7)
+    ax.axvline(result.ci_lower, color="black", linestyle="--")
+    ax.axvline(result.ci_upper, color="black", linestyle="--")
+    ax.axvline(result.estimate, color="tab:red")
+    ax.set(xlabel="Bootstrap statistic", ylabel="Frequency")
     if show:
         plt.show()
     return ax
