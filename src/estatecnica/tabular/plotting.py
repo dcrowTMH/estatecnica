@@ -20,6 +20,7 @@ from scipy import stats
 from .outliers import _series
 from estatecnica.core import BootstrapResult
 from .stats_tests import ecdf_with_bands, lowess_smooth
+from .transforms import PCASummaryResult, make_power_transformer
 from .regression import OlsSummaryResult
 
 
@@ -525,3 +526,81 @@ def plot_missing_correlation(corr: pd.DataFrame, ax: Optional[Axes] = None,
     if show:
         plt.show()
     return ax
+
+
+def plot_pca_variance(summary: PCASummaryResult, ax: Optional[Axes] = None,
+                      show: bool = True) -> Axes:
+    """Plot per-component and cumulative explained variance."""
+    if not isinstance(summary, PCASummaryResult):
+        raise ValueError("summary must come from pca_summary")
+    if ax is None:
+        _, ax = plt.subplots()
+    positions = np.arange(1, len(summary.explained_variance_ratio) + 1)
+    ax.bar(positions, summary.explained_variance_ratio, alpha=0.65,
+           label="Individual")
+    ax.plot(positions, summary.cumulative_variance, marker="o", label="Cumulative")
+    for reference in (0.8, 0.9, 0.95):
+        ax.axhline(reference, color="grey", linestyle=":", linewidth=0.8)
+    ax.set(xlabel="Principal component", ylabel="Explained variance fraction",
+           ylim=(0, 1.05), xticks=positions)
+    ax.legend()
+    if show:
+        plt.show()
+    return ax
+
+
+def plot_pca_biplot(summary: PCASummaryResult, pc_x=1, pc_y=2,
+                    top_loadings=5, ax: Optional[Axes] = None,
+                    show: bool = True) -> Axes:
+    """Scatter two component scores with the strongest loading directions."""
+    if not isinstance(summary, PCASummaryResult):
+        raise ValueError("summary must come from pca_summary")
+    columns = list(summary.scores.columns)
+    if (not isinstance(pc_x, int) or not isinstance(pc_y, int) or pc_x == pc_y or
+            min(pc_x, pc_y) < 1 or max(pc_x, pc_y) > len(columns)):
+        raise ValueError("pc_x and pc_y must name distinct available components")
+    if not isinstance(top_loadings, int) or top_loadings < 1:
+        raise ValueError("top_loadings must be positive")
+    x_name, y_name = columns[pc_x - 1], columns[pc_y - 1]
+    if ax is None:
+        _, ax = plt.subplots()
+    ax.scatter(summary.scores[x_name], summary.scores[y_name], alpha=0.55)
+    loading = summary.loadings[[x_name, y_name]]
+    strength = np.linalg.norm(loading.to_numpy(), axis=1)
+    selected = loading.iloc[np.argsort(strength)[-top_loadings:]]
+    score_scale = max(1, float(np.abs(summary.scores[[x_name, y_name]]).to_numpy().max()))
+    loading_scale = max(1e-12, float(np.abs(loading.to_numpy()).max()))
+    factor = 0.75 * score_scale / loading_scale
+    for feature, row in selected.iterrows():
+        dx, dy = float(row[x_name] * factor), float(row[y_name] * factor)
+        ax.arrow(0, 0, dx, dy, color="tab:red", head_width=0.04 * score_scale,
+                 length_includes_head=True)
+        ax.text(dx, dy, str(feature), color="tab:red")
+    ax.set(xlabel=x_name, ylabel=y_name)
+    if show:
+        plt.show()
+    return ax
+
+
+def plot_transform_comparison(values, method="yeo-johnson", axes=None,
+                              show: bool = True):
+    """Compare a fitted exploratory power transform with the original values."""
+    sample = np.asarray(values, dtype=float)
+    if sample.ndim != 1 or len(sample) < 3 or not np.isfinite(sample).all():
+        raise ValueError("values need at least three finite numbers")
+    transformed = make_power_transformer(method=method).fit_transform(
+        pd.DataFrame({"value": sample}))["value"].to_numpy()
+    if axes is None:
+        _, axes = plt.subplots(2, 2, figsize=(9, 7))
+    axes = np.asarray(axes)
+    if axes.shape != (2, 2):
+        raise ValueError("axes must have shape (2, 2)")
+    for row, data, title in ((0, sample, "Original"),
+                             (1, transformed, "Transformed")):
+        axes[row, 0].hist(data, bins="auto")
+        axes[row, 0].set(title=f"{title} distribution")
+        qqplot(data, line="q", ax=axes[row, 1])
+        axes[row, 1].set(title=f"{title} Q–Q")
+    if show:
+        plt.show()
+    return axes

@@ -45,12 +45,15 @@ from .outliers import (
     outlier_report,
 )
 from .plotting import (plot_bootstrap_distribution, plot_coefficient_intervals,
-                       plot_ecdf_bands, plot_group_comparison, plot_lowess_fit,
+                       plot_ecdf_bands,
+                       plot_group_comparison, plot_lowess_fit,
                        plot_missing_correlation, plot_missing_matrix,
-                       plot_missing_summary, plot_predicted_vs_actual,
-                       plot_regression_diagnostics)
-from .regression import (OlsSummaryResult, fit_ols_summary, make_linear_regression,
-                         ols_assumption_tests, ols_influence_diagnostics, regression_metrics)
+                       plot_missing_summary, plot_pca_biplot,
+                       plot_pca_variance, plot_predicted_vs_actual,
+                       plot_regression_diagnostics, plot_transform_comparison)
+from .regression import (OlsSummaryResult, fit_ols_summary,
+                         make_linear_regression, ols_assumption_tests,
+                         ols_influence_diagnostics, regression_metrics)
 from .stats_tests import (
     bootstrap_ci, brunner_munzel_test, compare_two_groups,
     correlation_matrix_with_pvalues, correlation_test, ecdf_with_bands,
@@ -63,7 +66,10 @@ from .stats_tests import (
     variance_homogeneity_test,
     wilcoxon_signed_rank_test,
 )
-from .transforms import TrendDetrender
+from .transforms import (Log1pTransformer, PCASummaryResult, TrendDetrender,
+                         make_pca_pipeline, make_power_transformer,
+                         make_tabular_preprocessor, pca_summary,
+                         skewness_report)
 from .uncertainty import conformal_regression_intervals
 from .validation import (
     ClassificationSplit,
@@ -79,6 +85,7 @@ from .validation import (
 
 __all__ = [
     "HardMarginSVM",
+    "Log1pTransformer",
     "ClassificationSplit",
     "CompleteCaseResult",
     "ESDResult",
@@ -86,6 +93,7 @@ __all__ = [
     "GroupImputer",
     "OutlierClipper",
     "OlsSummaryResult",
+    "PCASummaryResult",
     "RegressionSplit",
     "ScaledKNNImputer",
     "TrendDetrender",
@@ -99,8 +107,8 @@ __all__ = [
     "compare_classifiers",
     "compare_regressors",
     "compare_regressors_on_validation",
-    "compare_classifiers_on_validation",
     "compare_imputation_pipelines",
+    "compare_classifiers_on_validation",
     "compare_two_groups",
     "complete_case_report",
     "correlation_matrix_with_pvalues",
@@ -125,6 +133,9 @@ __all__ = [
     "make_knn_classifier",
     "make_logistic_classifier",
     "make_linear_regression",
+    "make_pca_pipeline",
+    "make_power_transformer",
+    "make_tabular_preprocessor",
     "make_iterative_imputer",
     "make_knn_imputer",
     "make_simple_imputer",
@@ -144,6 +155,7 @@ __all__ = [
     "outlier_flags",
     "outlier_report",
     "paired_ttest",
+    "pca_summary",
     "permutation_two_sample_test",
     "posthoc_pairwise_test",
     "plot_bootstrap_distribution",
@@ -154,10 +166,14 @@ __all__ = [
     "plot_missing_correlation",
     "plot_missing_matrix",
     "plot_missing_summary",
+    "plot_pca_biplot",
+    "plot_pca_variance",
     "plot_predicted_vs_actual",
     "plot_regression_diagnostics",
+    "plot_transform_comparison",
     "regression_metrics",
     "sign_test",
+    "skewness_report",
     "ecdf_with_bands",
     "simulate_one_sample_ttest",
     "simulate_one_sample_ztest",

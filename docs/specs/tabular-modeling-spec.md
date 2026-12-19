@@ -20,6 +20,7 @@ project dependencies.
 | `validation.py` | Stratified classification splits, shared fold rules, per-fold scores, and separate validation-set comparison. |
 | `outliers.py` | Numeric outlier flags, reports, tests, and a fitted clipping transformer. |
 | `missing.py` | Missingness diagnostics, train-fitted imputers, and imputation comparison inside CV folds. |
+| `transforms.py` | Train-fitted power transforms, PCA reports, mixed-type preprocessing, and trend detrending. |
 | `plotting.py` | Optional selection plots and diagnostics for classification predictions and fitted clusters. |
 | `stats_tests.py` | Existing one-sample t-test simulation. |
 
@@ -224,11 +225,37 @@ planned workflow. The
 [missing-data notebook](../../notebooks/showcase/tabular/missing_data_workflow.ipynb)
 demonstrates the training and validation boundary.
 
+## Feature Transformation and PCA
+
+`skewness_report` describes numeric columns without automatically selecting a
+transform. `make_power_transformer(method="yeo-johnson")` accepts negative or
+positive complete numeric data. `method="box-cox"` checks for strictly
+positive values at both fit and transform time. `Log1pTransformer` checks its
+domain and supports `inverse_transform`. Impute before a power transform if
+values are missing. Fit the imputer and transform within each training fold.
+
+`make_pca_pipeline(n_components=0.95, scale=True)` scales numeric features by
+default and names components `PC1`, `PC2`, etc. `pca_summary` returns explained
+variance, cumulative variance, loadings in the PCA input space, scores,
+Hotelling T², and squared reconstruction error in original feature units.
+The latter is scale-sensitive: a large-unit feature can dominate the error.
+The summary uses a fitted pipeline and never refits it on validation rows.
+`plot_pca_variance`, `plot_pca_biplot`, and `plot_transform_comparison` return
+axes and accept `show=False`.
+
+`make_tabular_preprocessor(numeric_features, categorical_features)` composes
+median/mode imputation, numeric scaling, and one-hot encoding in a
+`ColumnTransformer`. Unknown validation categories produce all-zero encoding
+for that feature. Numeric output features precede encoded categorical
+features. Use it as a pipeline step before a classifier or regressor; it fits
+statistics and categories on training rows only. See the
+[data preparation notebook](../../notebooks/showcase/tabular/data_preparation_pca.ipynb).
+
 ## Linear Regression
 
 `make_linear_regression(scale=True)` returns an unfitted numeric scikit-learn
 pipeline. Scaling is learned on training rows in every CV fold. For missing or
-categorical features, add a train-fitted preprocessing pipeline before the model.
+categorical features, compose `make_tabular_preprocessor` before its model step.
 
 `split_regression_data` randomly partitions independent rows. Its test and
 validation sizes refer to fractions of the full data, and pandas indices are
@@ -264,8 +291,9 @@ regression plots accept `show=False` and return axes. See the
 
 ## Initial Scope Limits
 
-The first release expects complete numeric features. Categorical encoding,
-missing-value imputation, a package-level hyperparameter search abstraction,
-and large-data hard-margin solvers can be added as separate, tested units when
-needed. The evaluation notebook uses scikit-learn's parameter and threshold
-search tools directly.
+The classifier builders still expect complete numeric features at their model
+step. Incomplete and mixed-type inputs can be handled by composing the new
+imputers with categorical encoding before that step. A package-level
+hyperparameter search abstraction and large-data hard-margin solvers remain
+future work. The evaluation notebook uses scikit-learn's parameter and
+threshold search tools directly.

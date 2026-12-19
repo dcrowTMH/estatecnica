@@ -106,6 +106,14 @@ prompt investigation; the helpers do not delete observations. Grubbs and ESD
 require approximately normal, independent observations. The fitted clipper
 learns bounds only from training data.
 
+The [data preparation notebook](notebooks/showcase/tabular/data_preparation_pca.ipynb)
+shows train-fitted power transforms, scaled PCA, and a mixed-type imputation,
+scaling, and encoding pipeline. `make_power_transformer` uses Yeo–Johnson by
+default; Box–Cox requires strictly positive inputs. `pca_summary` reports
+explained variance, loadings, component scores, Hotelling T², and squared
+reconstruction error. These are descriptive diagnostics; fit the transforms
+on training rows before using them on validation or test rows.
+
 Numeric inference helpers include Welch's two-sample t-test, Mann–Whitney,
 Welch ANOVA, Friedman, post-hoc group comparisons, bootstrap intervals, and
 ECDF bands. Categorical helpers include exact binomial, two-proportion,

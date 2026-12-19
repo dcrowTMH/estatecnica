@@ -1,12 +1,21 @@
 # Advanced Data Preparation Implementation Plan
 
 Date: 2026-12-19
-Status: Focused helpers implemented; broader plan remains draft
-Target Domain: `estatecnica.tabular` (`transforms.py` — currently a 1-line placeholder) & `estatecnica.time_series`
+Status: Power transforms, PCA, and mixed-type preprocessing implemented; broader plan remains open
+Target Domain: `estatecnica.tabular` (`transforms.py`) & `estatecnica.time_series`
+
+## Implementation Progress
+
+`TrendDetrender` was already available. The next increment added
+`skewness_report`, `Log1pTransformer`, train-fitted Box–Cox and Yeo–Johnson,
+scaled PCA with named scores and diagnostics, mixed-type imputation/scaling/
+one-hot encoding, plots, tests, and an executable showcase notebook.
+Quantile transforms, spline/polynomial feature builders, sparse TruncatedSVD,
+and additional exploratory detrending remain planned.
 
 ## Goal Description
 
-Build out `src/estatecnica/tabular/transforms.py` (currently empty) and complementary preprocessing helpers covering **Box–Cox transformations, PCA, and detrending**, along with the surrounding industrial-standard feature engineering and diagnostic utilities needed for safe, reproducible ML and statistical pipelines.
+Build out `src/estatecnica/tabular/transforms.py` and complementary preprocessing helpers covering **Box–Cox transformations, PCA, and detrending**, along with the surrounding feature engineering and diagnostic utilities needed for safe, reproducible ML and statistical pipelines.
 
 Every learned transformer follows the `scikit-learn` `BaseEstimator` + `TransformerMixin` contract (matching [OutlierClipper](../../src/estatecnica/tabular/outliers.py#L105-L136)), fitting strictly on training rows inside cross-validation pipelines.
 
@@ -36,11 +45,11 @@ Every learned transformer follows the `scikit-learn` `BaseEstimator` + `Transfor
 
 ---
 
-## Open Questions
+## Decisions Applied in the First Increment
 
-1. **PCA Scaling Default**: Should `make_pca_pipeline` standardize features (`StandardScaler()`) by default (`scale=True`), since unscaled PCA is dominated by high-variance units?
-2. **Mixed-Type Inputs**: Should `tabular/transforms.py` add `ColumnTransformer`-based mixed numeric+categorical preprocessing (`make_tabular_preprocessor`) in Phase 1, or keep Phase 1 numeric-only and add categorical encoding together with the `categorical` domain?
-3. **Detrending Scope**: Confirm keeping sequential/calendar time-series detrending (`difference_series`, STL/HP trend removal) in `time_series/transforms.py` while keeping fitted `PolynomialTrendDetrender` (over a numeric time/order feature) in `tabular/transforms.py`?
+1. PCA scales numeric features by default; `scale=False` is explicit.
+2. Mixed-type preprocessing uses `ColumnTransformer` with named numeric and categorical columns.
+3. Fitted `TrendDetrender` stays under `tabular`; sequential time-series transforms stay under `time_series`.
 
 ---
 
