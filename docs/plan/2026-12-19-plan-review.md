@@ -2,8 +2,9 @@
 
 Reviewed all ten plans in `docs/plan`. This file records issues, concrete examples,
 and proposed corrections. Items 1–2 have a small code implementation; the
-remaining items are agreed follow-up work. Items 3–4 now also have focused
-implementations; their wider modeling and preprocessing plans remain open.
+remaining items are agreed follow-up work. Items 3–9 now have focused
+implementations; their wider domain plans remain open. Item 10 and the shared
+documentation work have been completed.
 
 ## 1. Missing-data mechanism claims — implemented in part
 
@@ -53,7 +54,7 @@ future chunk whose correct residuals are known. Implemented the sklearn-compatib
 `TrendDetrender` using a numeric time column or DatetimeIndex and retaining its
 training time origin. Broader feature-transform work remains open.
 
-## 5. Distribution goodness-of-fit and sampling tests
+## 5. Distribution goodness-of-fit and sampling tests — implemented in part
 
 **Issue:** A KS p-value computed as if fitted parameters were prespecified is
 miscalibrated. A single Latin-hypercube run need not beat a single Monte Carlo
@@ -61,8 +62,12 @@ run by chance.
 
 **Fix:** Use fitted-parameter Monte Carlo goodness-of-fit and compare sampling
 accuracy over repeated seeds, with uncertainty; avoid strict single-run wins.
+Implemented `probability.fitted_distribution_gof` for selected continuous
+families and `probability.compare_sampling_methods` for replicated unit-cube
+MC/LHS estimates. Wider distribution, queuing, and simulation features remain
+planned.
 
-## 6. Correlated feature importance and selection inference
+## 6. Correlated feature importance and selection inference — implemented in part
 
 **Issue:** Permuting `floor_area_m2` may show little importance when
 `floor_area_ft2` remains in the model. Selecting predictors and then reporting
@@ -71,17 +76,23 @@ ordinary OLS p-values on the same rows understates selection uncertainty.
 **Fix:** Warn about correlated predictors and offer grouped permutation.
 Use nested validation for predictive performance; use a separate inference
 sample or a suitable post-selection inference method for confirmatory claims.
+Implemented `grouped_permutation_importance` with an outside-group correlation
+flag and `nested_selection_scores` for an estimator containing its selector.
+Confirmatory post-selection inference remains planned.
 
-## 7. Experiment design versus post-test inference
+## 7. Experiment design versus post-test inference — implemented in part
 
 **Issue:** Recomputing achieved power from the observed A/B effect adds little
 after the test. A Mann–Whitney test does not directly estimate mean lift.
 
 **Fix:** Keep power in pre-experiment design outputs. State each post-test
 estimand and report a compatible effect and interval; predefine interim looks
-for sequential tests.
+for sequential tests. Implemented `experiments.ab_sample_size`,
+`ab_continuous_test` (Welch mean difference or Mann–Whitney probability of
+superiority), and a predeclared Bonferroni `sequential_alpha_schedule`.
+Broader DOE and bandit functionality remains planned.
 
-## 8. LP versus MILP result contracts
+## 8. LP versus MILP result contracts — implemented in part
 
 **Issue:** An LP shadow price for one more unit of factory capacity is not a
 valid sensitivity measure for an integer decision to open a whole production
@@ -89,31 +100,36 @@ line. The proposed SciPy MILP wrapper also needs constraint conversion.
 
 **Fix:** Return duals for supported LP solutions only; return MILP incumbent,
 bound, gap, and status separately. Convert named constraints explicitly into
-SciPy `LinearConstraint` objects.
+SciPy `LinearConstraint` objects. Implemented `optimization.solve_lp` and
+`solve_milp` with these distinct result fields. General modeling builders and
+stochastic programming remain planned.
 
-## 9. Regression fit statistics versus held-out metrics
+## 9. Regression fit statistics versus held-out metrics — implemented in part
 
 **Issue:** Adjusted R² and AIC describe a fitted model; presenting them as
 ordinary test-set metrics is misleading. MAPE is undefined at zero actuals.
 
 **Fix:** Keep fit statistics in the OLS summary. Use RMSE, MAE, and R² for
-held-out prediction; define a zero-value policy for MAPE.
+held-out prediction; define a zero-value policy for MAPE. Implemented
+`tabular.fit_ols_summary` and `tabular.regression_metrics`. Wider regression
+validation and diagnostics remain planned.
 
-## 10. Change-detection plan drift
+## 10. Change-detection plan drift — corrected
 
 **Issue:** The plan proposes a new `change_detection.py`, but the repo now has
 a `change_detection/` package. Its proposed alarm-evaluation signature is also
 older than the implemented API.
 
 **Fix:** Update remaining phases against the package's current modules and
-event-based evaluation contract before further implementation.
+event-based evaluation contract before further implementation. Updated the
+tracked `change-detection-plan.md` with the existing package and signatures.
 
 ## Shared follow-up work
 
-1. Define a common input contract for missing values, column names and order,
+1. Defined a [shared input contract](../specs/input-contract.md) for missing values, column names and order,
    indices, independent/grouped/time-ordered rows, and train/validation/test
    fit boundaries. For example, a DataFrame-to-array transform must not silently
    change the meaning of a later coefficient labeled "feature 3".
-2. Replace machine-specific `file:///Users/...` links in plans with relative
-   paths. Decide which plans should be tracked; `.gitignore` currently ignores
-   most `docs/plan` files. This dated review is explicitly unignored.
+2. Replaced machine-specific `file:///Users/...` links in plan Markdown files
+   with relative paths and adjusted `.gitignore` to track Markdown plans while
+   continuing to ignore non-Markdown scratch files.
