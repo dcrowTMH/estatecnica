@@ -17,6 +17,7 @@ from .classification import (
     make_svm_classifier,
 )
 from .clustering import make_kmeans
+from .feature_selection import grouped_permutation_importance, nested_selection_scores
 from .missing import missingness_associations
 from .outliers import (
     ESDResult,
@@ -55,6 +56,7 @@ __all__ = [
     "conformal_regression_intervals",
     "cross_validate_classifier",
     "generalized_esd_test",
+    "grouped_permutation_importance",
     "grubbs_test",
     "kmeans_cluster_scores",
     "kmeans_cluster_summary",
@@ -65,6 +67,7 @@ __all__ = [
     "make_logistic_classifier",
     "make_svm_classifier",
     "missingness_associations",
+    "nested_selection_scores",
     "outlier_flags",
     "outlier_report",
     "simulate_one_sample_ttest",
