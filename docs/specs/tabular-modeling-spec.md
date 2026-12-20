@@ -21,6 +21,7 @@ project dependencies.
 | `outliers.py` | Numeric outlier flags, reports, tests, and a fitted clipping transformer. |
 | `missing.py` | Missingness diagnostics, train-fitted imputers, and imputation comparison inside CV folds. |
 | `transforms.py` | Train-fitted power transforms, PCA reports, mixed-type preprocessing, and trend detrending. |
+| `ensembles.py` | Tree, random forest, and histogram boosting builders plus tree-depth CV scores. |
 | `plotting.py` | Optional selection plots and diagnostics for classification predictions and fitted clusters. |
 | `stats_tests.py` | Existing one-sample t-test simulation. |
 
@@ -296,6 +297,26 @@ helper, compare candidate pipelines on a separate validation set, and score
 the selected model on the untouched test set. The coefficient plot shows
 coefficients in the model-input scale, which is standardized by default. See
 the [regularized regression notebook](../../notebooks/showcase/tabular/variable_selection_regularization.ipynb).
+
+## Tree and Ensemble Models
+
+`make_decision_tree_regressor` / `classifier`, `make_random_forest_regressor`
+/ `classifier`, and `make_hist_gbdt_regressor` / `classifier` return unfitted
+pipelines with a `model` step. They do not scale features. Tree builders expose
+`max_depth`, `min_samples_leaf`, and `ccp_alpha`; forest builders expose tree
+count, feature sampling, and optional out-of-bag scoring. Out-of-bag scores
+are supplementary diagnostics, not a substitute for validation and test rows.
+
+Histogram gradient boosting accepts numeric NaNs directly. Other estimators
+may need imputation fitted within each training fold. `tree_depth_scores`
+reuses the same CV folds for each candidate depth, reports positive RMSE for
+regression (lower is better) or balanced accuracy for classification (higher
+is better), and accepts a caller-supplied splitter for grouped observations.
+It should receive training rows only. `plot_tree_depth_scores` shows the
+training and validation curves. For interpretation, evaluate a fitted model
+before calling `grouped_permutation_importance` on separate validation rows;
+correlated predictors can split or hide individual importance. See the
+[tree and ensemble notebook](../../notebooks/showcase/tabular/advanced_regression_trees.ipynb).
 
 ## Verification and Examples
 

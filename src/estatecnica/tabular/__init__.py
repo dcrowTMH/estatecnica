@@ -18,6 +18,12 @@ from .classification import (
     make_svm_classifier,
 )
 from .clustering import make_kmeans
+from .ensembles import (
+    make_decision_tree_classifier, make_decision_tree_regressor,
+    make_hist_gbdt_classifier, make_hist_gbdt_regressor,
+    make_random_forest_classifier, make_random_forest_regressor,
+    tree_depth_scores,
+)
 from .feature_selection import (
     RegularizationPathResult, grouped_permutation_importance,
     make_elasticnet_regressor, make_lasso_regressor, make_ridge_regressor,
@@ -55,7 +61,7 @@ from .plotting import (plot_bootstrap_distribution, plot_coefficient_intervals,
                        plot_missing_summary, plot_pca_biplot,
                        plot_pca_variance, plot_predicted_vs_actual,
                        plot_regression_diagnostics, plot_regularization_path,
-                       plot_transform_comparison)
+                       plot_transform_comparison, plot_tree_depth_scores)
 from .regression import (OlsSummaryResult, fit_ols_summary,
                          make_linear_regression, ols_assumption_tests,
                          ols_influence_diagnostics, regression_metrics)
@@ -139,6 +145,12 @@ __all__ = [
     "make_knn_classifier",
     "make_logistic_classifier",
     "make_linear_regression",
+    "make_decision_tree_classifier",
+    "make_decision_tree_regressor",
+    "make_hist_gbdt_classifier",
+    "make_hist_gbdt_regressor",
+    "make_random_forest_classifier",
+    "make_random_forest_regressor",
     "make_elasticnet_regressor",
     "make_lasso_regressor",
     "make_ridge_regressor",
@@ -181,6 +193,7 @@ __all__ = [
     "plot_regression_diagnostics",
     "plot_regularization_path",
     "plot_transform_comparison",
+    "plot_tree_depth_scores",
     "regression_metrics",
     "regularization_path_scores",
     "sign_test",
@@ -193,6 +206,7 @@ __all__ = [
     "split_classification_data",
     "split_regression_data",
     "stratified_folds",
+    "tree_depth_scores",
     "two_sample_ttest",
     "two_sample_ztest",
     "variance_homogeneity_test",

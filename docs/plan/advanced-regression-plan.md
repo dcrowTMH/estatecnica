@@ -1,8 +1,20 @@
 # Advanced Regression & Nonlinear Supervised Models Plan
 
 Date: 2026-12-19
-Status: Focused helpers implemented; broader plan remains draft
+Status: Tree and ensemble builders implemented; GLMs and broader diagnostics remain planned
 Target Domain: `estatecnica.tabular`
+
+## Implemented Increment (2026-12-20)
+
+Decision tree, random forest, and histogram gradient boosting pipelines are
+available for regression and classification in `tabular/ensembles.py`. Tree
+builders expose `ccp_alpha` and `max_depth`; `tree_depth_scores` compares
+candidate depths within CV folds. `plot_tree_depth_scores` and the showcase
+notebook cover training/validation/test comparisons. The existing grouped
+permutation importance helper supports interpretation on validation rows.
+Histogram boosting accepts numeric NaNs without a separate imputer. GLM
+inference, pruning-path search, partial dependence, and quantile models remain
+planned increments.
 
 ## Goal Description
 

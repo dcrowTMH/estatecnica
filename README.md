@@ -96,6 +96,14 @@ choices. The [regularized regression notebook](notebooks/showcase/tabular/variab
 compares tuned candidates with OLS on a separate validation set, then scores
 the selected model on test rows.
 
+`make_decision_tree_*`, `make_random_forest_*`, and `make_hist_gbdt_*`
+provide nonlinear regression and classification baselines without scaling.
+`tree_depth_scores` compares tree complexity using training-only CV; the
+[tree and ensemble notebook](notebooks/showcase/tabular/advanced_regression_trees.ipynb)
+uses separate validation and test rows. Histogram gradient boosting handles
+numeric missing values directly; impute before using a model that requires
+complete inputs.
+
 Notebook layout:
 
 - `notebooks/showcase/time_series/` for time-series walkthroughs

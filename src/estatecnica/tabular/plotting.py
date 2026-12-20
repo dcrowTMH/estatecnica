@@ -25,6 +25,27 @@ from .regression import OlsSummaryResult
 from .feature_selection import RegularizationPathResult
 
 
+def plot_tree_depth_scores(scores: pd.DataFrame, ax: Optional[Axes] = None,
+                           show=True) -> Axes:
+    """Plot training and CV scores against a decision tree's maximum depth."""
+    required = {"max_depth", "score_name", "train_mean", "validation_mean", "validation_std"}
+    if not isinstance(scores, pd.DataFrame) or not required.issubset(scores.columns) or scores.empty:
+        raise ValueError("scores must come from tree_depth_scores")
+    if scores.score_name.nunique() != 1:
+        raise ValueError("scores must use one metric")
+    if ax is None:
+        _, ax = plt.subplots()
+    ax.plot(scores.max_depth, scores.train_mean, marker="o", label="Training")
+    ax.errorbar(scores.max_depth, scores.validation_mean,
+                yerr=scores.validation_std, marker="o", capsize=3,
+                label="Cross-validation")
+    ax.set(xlabel="Maximum tree depth", ylabel=scores.score_name.iloc[0])
+    ax.legend()
+    if show:
+        plt.show()
+    return ax
+
+
 def plot_regularization_path(result: RegularizationPathResult, axes=None,
                              show=True):
     """Plot cross-validated RMSE and coefficients against penalty strength."""
@@ -53,6 +74,7 @@ def plot_regularization_path(result: RegularizationPathResult, axes=None,
     if show:
         plt.show()
     return axes
+
 
 def _finite_pair(left, right):
     a, b = np.asarray(left, dtype=float), np.asarray(right, dtype=float)
