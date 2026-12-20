@@ -1,8 +1,20 @@
 # Variable Selection & Regularization Implementation Plan
 
 Date: 2026-12-19
-Status: Focused helpers implemented; broader plan remains draft
+Status: Regularized regression and path tuning implemented; broader selection plan remains draft
 Target Domain: `estatecnica.tabular`
+
+## Implemented Increment (2026-12-20)
+
+Ridge, Lasso, and Elastic Net pipeline builders default to scaling inside
+each fit. `regularization_path_scores` reports training-fold RMSE, validation
+fold RMSE, coefficients fitted on the supplied training rows, the minimum-RMSE
+penalty, and the largest penalty within one standard error of that minimum.
+`plot_regularization_path` shows the CV errors and coefficient trajectories.
+The showcase compares tuned candidates with OLS on a separate validation set
+and evaluates the selected model on untouched test rows. Stepwise selection,
+CV estimator wrappers, classification regularization, stability selection,
+and post-selection inference remain separate planned work.
 
 ## Goal Description
 

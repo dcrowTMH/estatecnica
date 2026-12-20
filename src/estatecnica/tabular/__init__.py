@@ -18,7 +18,11 @@ from .classification import (
     make_svm_classifier,
 )
 from .clustering import make_kmeans
-from .feature_selection import grouped_permutation_importance, nested_selection_scores
+from .feature_selection import (
+    RegularizationPathResult, grouped_permutation_importance,
+    make_elasticnet_regressor, make_lasso_regressor, make_ridge_regressor,
+    nested_selection_scores, regularization_path_scores,
+)
 from .missing import (
     CompleteCaseResult,
     GroupImputer,
@@ -50,7 +54,8 @@ from .plotting import (plot_bootstrap_distribution, plot_coefficient_intervals,
                        plot_missing_correlation, plot_missing_matrix,
                        plot_missing_summary, plot_pca_biplot,
                        plot_pca_variance, plot_predicted_vs_actual,
-                       plot_regression_diagnostics, plot_transform_comparison)
+                       plot_regression_diagnostics, plot_regularization_path,
+                       plot_transform_comparison)
 from .regression import (OlsSummaryResult, fit_ols_summary,
                          make_linear_regression, ols_assumption_tests,
                          ols_influence_diagnostics, regression_metrics)
@@ -95,6 +100,7 @@ __all__ = [
     "OlsSummaryResult",
     "PCASummaryResult",
     "RegressionSplit",
+    "RegularizationPathResult",
     "ScaledKNNImputer",
     "TrendDetrender",
     "add_outlier_flags",
@@ -133,6 +139,9 @@ __all__ = [
     "make_knn_classifier",
     "make_logistic_classifier",
     "make_linear_regression",
+    "make_elasticnet_regressor",
+    "make_lasso_regressor",
+    "make_ridge_regressor",
     "make_pca_pipeline",
     "make_power_transformer",
     "make_tabular_preprocessor",
@@ -170,8 +179,10 @@ __all__ = [
     "plot_pca_variance",
     "plot_predicted_vs_actual",
     "plot_regression_diagnostics",
+    "plot_regularization_path",
     "plot_transform_comparison",
     "regression_metrics",
+    "regularization_path_scores",
     "sign_test",
     "skewness_report",
     "ecdf_with_bands",

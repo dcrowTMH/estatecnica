@@ -88,6 +88,14 @@ the untouched test set. `fit_ols_summary` supports HC3 and explicitly ordered
 HAC covariance, VIF, and coefficient intervals for inference. See the
 [regression notebook](notebooks/showcase/tabular/basic_regression.ipynb).
 
+`make_ridge_regressor`, `make_lasso_regressor`, and
+`make_elasticnet_regressor` fit scaling inside each training fold.
+`regularization_path_scores` compares candidate penalties by training-only
+cross-validation and reports both the minimum-RMSE and one-standard-error
+choices. The [regularized regression notebook](notebooks/showcase/tabular/variable_selection_regularization.ipynb)
+compares tuned candidates with OLS on a separate validation set, then scores
+the selected model on test rows.
+
 Notebook layout:
 
 - `notebooks/showcase/time_series/` for time-series walkthroughs

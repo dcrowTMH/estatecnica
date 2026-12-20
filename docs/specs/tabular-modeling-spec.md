@@ -278,6 +278,25 @@ error; adjusted R² is returned only when `n_features` is given. The three
 regression plots accept `show=False` and return axes. See the
 [regression notebook](../../notebooks/showcase/tabular/basic_regression.ipynb).
 
+## Regularized Regression
+
+`make_ridge_regressor`, `make_lasso_regressor`, and
+`make_elasticnet_regressor` return unfitted numeric pipelines with
+`StandardScaler` by default. The penalty acts on the scaled feature values;
+`scale=False` is explicit. Missing and categorical data require a preprocessing
+step fitted inside each training fold.
+
+`regularization_path_scores(X, y, model, alphas, cv)` accepts a complete,
+finite numeric DataFrame and returns CV RMSE per penalty, a coefficient path,
+`best_alpha`, and `alpha_1se`. The latter is the largest tested penalty whose
+mean validation RMSE is within one standard error of the minimum. Coefficients
+are fitted on all rows supplied to this helper for description; they are not
+post-selection confidence intervals or p-values. Use training rows for this
+helper, compare candidate pipelines on a separate validation set, and score
+the selected model on the untouched test set. The coefficient plot shows
+coefficients in the model-input scale, which is standardized by default. See
+the [regularized regression notebook](../../notebooks/showcase/tabular/variable_selection_regularization.ipynb).
+
 ## Verification and Examples
 
 - Tests: `tests/tabular/test_classification.py`, `test_clustering.py`,

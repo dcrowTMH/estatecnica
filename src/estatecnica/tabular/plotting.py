@@ -22,7 +22,37 @@ from estatecnica.core import BootstrapResult
 from .stats_tests import ecdf_with_bands, lowess_smooth
 from .transforms import PCASummaryResult, make_power_transformer
 from .regression import OlsSummaryResult
+from .feature_selection import RegularizationPathResult
 
+
+def plot_regularization_path(result: RegularizationPathResult, axes=None,
+                             show=True):
+    """Plot cross-validated RMSE and coefficients against penalty strength."""
+    if not isinstance(result, RegularizationPathResult):
+        raise ValueError("result must be a RegularizationPathResult")
+    if axes is None:
+        _, axes = plt.subplots(1, 2, figsize=(11, 4))
+    axes = np.asarray(axes)
+    if axes.shape != (2,):
+        raise ValueError("axes must contain two axes")
+    scores = result.scores
+    axes[0].errorbar(scores.alpha, scores.validation_mean,
+                     yerr=scores.validation_se, marker="o", capsize=3,
+                     label="Validation RMSE ± SE")
+    axes[0].plot(scores.alpha, scores.train_mean, linestyle="--", label="Training RMSE")
+    axes[0].axvline(result.best_alpha, color="tab:green", linestyle=":", label="Minimum RMSE")
+    axes[0].axvline(result.alpha_1se, color="tab:red", linestyle=":", label="1 SE choice")
+    axes[0].set(xscale="log", xlabel="Penalty (alpha)", ylabel="RMSE")
+    axes[0].legend()
+    for feature in result.coefficients.columns.drop("alpha"):
+        axes[1].plot(result.coefficients.alpha, result.coefficients[feature], label=feature)
+    axes[1].axhline(0, color="black", linewidth=0.8)
+    axes[1].axvline(result.alpha_1se, color="tab:red", linestyle=":")
+    axes[1].set(xscale="log", xlabel="Penalty (alpha)", ylabel="Model-input coefficient")
+    axes[1].legend()
+    if show:
+        plt.show()
+    return axes
 
 def _finite_pair(left, right):
     a, b = np.asarray(left, dtype=float), np.asarray(right, dtype=float)
