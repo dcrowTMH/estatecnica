@@ -9,7 +9,9 @@ import numpy as np
 import pandas as pd
 
 from estatecnica.tabular import (fit_glm_summary, fit_logit_summary,
-                                 plot_glm_coefficient_intervals)
+                                 fit_negative_binomial_summary,
+                                 plot_glm_coefficient_intervals,
+                                 predict_count_mean)
 
 
 class GlmTests(unittest.TestCase):
@@ -78,6 +80,49 @@ class GlmTests(unittest.TestCase):
             fit_glm_summary(self.X, y, family="unknown")
         with self.assertRaisesRegex(ValueError, "only for Poisson"):
             fit_glm_summary(self.X, y, family="gamma", exposure=np.ones(len(y)))
+
+    def test_negative_binomial_estimates_dispersion_and_rate_ratio(self):
+        exposure = pd.Series(self.rng.uniform(0.7, 2.5, len(self.X)), index=self.X.index)
+        mean = exposure.to_numpy() * np.exp(0.3 + 0.65*self.x)
+        true_alpha = 0.7
+        size = 1 / true_alpha
+        y = pd.Series(self.rng.negative_binomial(size, size/(size+mean)), index=self.X.index)
+        poisson = fit_glm_summary(self.X, y, exposure=exposure)
+        negative_binomial = fit_negative_binomial_summary(self.X, y, exposure=exposure)
+        robust = fit_negative_binomial_summary(self.X, y, exposure=exposure, cov_type="HC3")
+        self.assertTrue(poisson.overdispersed)
+        self.assertLess(negative_binomial.aic, poisson.aic)
+        self.assertAlmostEqual(negative_binomial.dispersion_alpha, true_alpha, delta=0.25)
+        self.assertAlmostEqual(negative_binomial.coefficients.loc["x", "estimate"],
+                               0.65, delta=0.16)
+        self.assertNotIn("alpha", negative_binomial.coefficients.index)
+        self.assertTrue((negative_binomial.fitted > 0).all())
+        predicted = predict_count_mean(negative_binomial, self.X.iloc[:12],
+                                       exposure=exposure.iloc[:12])
+        np.testing.assert_allclose(predicted, negative_binomial.fitted.iloc[:12])
+        poisson_predicted = predict_count_mean(poisson, self.X.iloc[:12],
+                                               exposure=exposure.iloc[:12])
+        np.testing.assert_allclose(poisson_predicted, poisson.fitted.iloc[:12])
+        self.assertEqual(predicted.index.tolist(), self.X.index[:12].tolist())
+        self.assertNotAlmostEqual(negative_binomial.coefficients.loc["x", "std_error"],
+                                  robust.coefficients.loc["x", "std_error"])
+        offset_fit = fit_negative_binomial_summary(self.X, y, offset=np.log(exposure))
+        self.assertAlmostEqual(negative_binomial.coefficients.loc["x", "estimate"],
+                               offset_fit.coefficients.loc["x", "estimate"], places=5)
+        ax = plot_glm_coefficient_intervals(negative_binomial, show=False)
+        self.assertEqual(ax.get_xscale(), "log")
+        plt.close("all")
+        with self.assertRaisesRegex(ValueError, "integer counts"):
+            fit_negative_binomial_summary(self.X, y + 0.2)
+        with self.assertRaisesRegex(ValueError, "positive count"):
+            fit_negative_binomial_summary(self.X, y*0)
+        with self.assertRaisesRegex(ValueError, "exposure"):
+            fit_negative_binomial_summary(self.X, y, exposure=exposure.iloc[::-1])
+        with self.assertRaisesRegex(ValueError, "features"):
+            predict_count_mean(negative_binomial, self.X.rename(columns={"x": "other"}))
+        with self.assertRaisesRegex(ValueError, "exposure"):
+            predict_count_mean(negative_binomial, self.X.iloc[:12],
+                               exposure=exposure.iloc[::-1].iloc[:12])
 
 
 if __name__ == "__main__":

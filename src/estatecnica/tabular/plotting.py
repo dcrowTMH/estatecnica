@@ -23,15 +23,15 @@ from .stats_tests import ecdf_with_bands, lowess_smooth
 from .transforms import PCASummaryResult, make_power_transformer
 from .regression import OlsSummaryResult
 from .feature_selection import RegularizationPathResult
-from .glm import GlmSummaryResult
+from .glm import GlmSummaryResult, NegativeBinomialSummaryResult
 
 
 def plot_glm_coefficient_intervals(summary: GlmSummaryResult,
                                    exponentiate=True, exclude_intercept=True,
                                    ax=None, show=True) -> Axes:
     """Plot odds ratios or mean ratios with confidence intervals."""
-    if not isinstance(summary, GlmSummaryResult):
-        raise ValueError("summary must be a GlmSummaryResult")
+    if not isinstance(summary, (GlmSummaryResult, NegativeBinomialSummaryResult)):
+        raise ValueError("summary must be a GLM or negative binomial summary")
     coefficients = (summary.coefficients.drop(index="const", errors="ignore")
                     if exclude_intercept else summary.coefficients)
     if coefficients.empty:

@@ -110,6 +110,13 @@ log link. Poisson models can take aligned exposure or log-scale offset rows;
 the Pearson dispersion ratio is a diagnostic, not an automatic model switch.
 See the [GLM inference notebook](notebooks/showcase/tabular/glm_inference.ipynb).
 
+`fit_negative_binomial_summary` estimates NB2 dispersion for count data with
+optional exposure or log offset, and reports incidence-rate ratios.
+`predict_count_mean` evaluates Poisson or NB2 means on new rows with their
+own exposure or offset. The
+[count-model notebook](notebooks/showcase/tabular/negative_binomial_counts.ipynb)
+compares Poisson and NB2 fits on the same training rows.
+
 Notebook layout:
 
 - `notebooks/showcase/time_series/` for time-series walkthroughs

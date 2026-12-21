@@ -29,7 +29,9 @@ from .feature_selection import (
     make_elasticnet_regressor, make_lasso_regressor, make_ridge_regressor,
     nested_selection_scores, regularization_path_scores,
 )
-from .glm import GlmSummaryResult, fit_glm_summary, fit_logit_summary
+from .glm import (GlmSummaryResult, NegativeBinomialSummaryResult,
+                  fit_glm_summary, fit_logit_summary,
+                  fit_negative_binomial_summary, predict_count_mean)
 from .missing import (
     CompleteCaseResult,
     GroupImputer,
@@ -105,6 +107,7 @@ __all__ = [
     "GrubbsResult",
     "GroupImputer",
     "GlmSummaryResult",
+    "NegativeBinomialSummaryResult",
     "OutlierClipper",
     "OlsSummaryResult",
     "PCASummaryResult",
@@ -134,6 +137,7 @@ __all__ = [
     "fit_ols_summary",
     "fit_glm_summary",
     "fit_logit_summary",
+    "fit_negative_binomial_summary",
     "friedman_test",
     "generalized_esd_test",
     "grouped_permutation_importance",
@@ -200,6 +204,7 @@ __all__ = [
     "plot_regularization_path",
     "plot_transform_comparison",
     "plot_tree_depth_scores",
+    "predict_count_mean",
     "regression_metrics",
     "regularization_path_scores",
     "sign_test",

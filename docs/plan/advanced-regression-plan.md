@@ -1,7 +1,7 @@
 # Advanced Regression & Nonlinear Supervised Models Plan
 
 Date: 2026-12-19
-Status: Tree and ensemble builders plus focused GLM inference implemented; NB2 and broader diagnostics remain planned
+Status: Tree and ensemble builders, focused GLM inference, and NB2 count inference implemented; broader diagnostics remain planned
 Target Domain: `estatecnica.tabular`
 
 ## Implemented Increment (2026-12-20)
@@ -12,9 +12,8 @@ builders expose `ccp_alpha` and `max_depth`; `tree_depth_scores` compares
 candidate depths within CV folds. `plot_tree_depth_scores` and the showcase
 notebook cover training/validation/test comparisons. The existing grouped
 permutation importance helper supports interpretation on validation rows.
-Histogram boosting accepts numeric NaNs without a separate imputer. GLM
-inference, pruning-path search, partial dependence, and quantile models remain
-planned increments.
+Histogram boosting accepts numeric NaNs without a separate imputer.
+Pruning-path search, partial dependence, and quantile models remain planned.
 
 ## GLM Inference Increment (2026-12-20)
 
@@ -25,6 +24,19 @@ intervals, a Poisson Pearson dispersion screening flag, a coefficient plot,
 tests, and a notebook are included. This increment does not auto-select a
 family from a diagnostic p-value. Multiclass logit, calibration plots, and
 richer GLM diagnostics remain open.
+
+## Negative Binomial Increment (2026-12-21)
+
+`fit_negative_binomial_summary` uses the discrete NB2 likelihood to estimate
+the dispersion parameter rather than fixing it in a GLM family. It accepts
+the same count, exposure, offset, and full-rank numeric input contract as the
+Poisson summary. The result keeps the dispersion estimate separate from the
+mean-model incidence-rate ratios, reports coefficient intervals and AIC, and
+supports classical or HC0/HC1/HC3 covariance. `predict_count_mean` scores
+new rows using their explicitly supplied exposure or offset. Tests cover known synthetic
+effects, exposure-offset equivalence, and a Poisson comparison on identical
+rows. A notebook demonstrates the two fits. The dispersion flag remains a
+screening heuristic, not an automatic model-selection rule.
 
 ## Goal Description
 
@@ -37,7 +49,7 @@ Extend `estatecnica.tabular` with **advanced regression and nonlinear tree/ensem
 | Capability | Initial Scope | Industrial Standards Added to Plan |
 | --- | --- | --- |
 | **Logistic Regression** | Logistic regression | `make_logistic_classifier` already exists for prediction. **Missing**: inferential **`fit_logit_summary`** (`statsmodels.Logit` / `MNLogit` returning **odds ratios**, Wald $z$-stats, $p$-values, confidence intervals, McFadden pseudo-$R^2$, and **Hosmer–Lemeshow / calibration diagnostics**). |
-| **Generalized Linear Models (GLMs)** | Not specified | **Poisson, Negative Binomial, and Gamma GLMs** (`fit_glm_summary` via `statsmodels.GLM`) for count, rate (with exposure offset), and positive skewed cost/duration targets, including **overdispersion test** ($\chi^2 / \text{df}$ check). |
+| **Generalized Linear and Count Models** | Not specified | Poisson and Gamma through `statsmodels.GLM`, plus discrete NB2 with estimated dispersion, for counts/rates (with exposure offset) and positive skewed cost/duration targets. Pearson $\chi^2 / \text{df}$ is a Poisson screening diagnostic. |
 | **Regression & Classification Trees** | Regression tree | `make_tree_regressor` & `make_tree_classifier` with **cost-complexity pruning (`ccp_alpha`)** and `tree_pruning_scores` / `tree_depth_scores` CV curves (avoiding deeply overfitted unpruned trees) + interpretable text/rule extraction (`export_text`). |
 | **Random Forests** | Random forest | `make_random_forest_regressor` & `make_random_forest_classifier` with **`oob_score=True`** support, `max_features` / `min_samples_leaf` control, and **Permutation Importance** (avoiding MDI high-cardinality bias!). |
 | **Gradient Boosting (Modern Benchmark)** | Not specified | **`make_gbdt_regressor` & `make_gbdt_classifier`** wrapping `HistGradientBoostingRegressor`/`Classifier` (the industry standard for structured tabular performance, supporting native missing values, monotonic constraints, and early stopping). |

@@ -22,7 +22,7 @@ project dependencies.
 | `missing.py` | Missingness diagnostics, train-fitted imputers, and imputation comparison inside CV folds. |
 | `transforms.py` | Train-fitted power transforms, PCA reports, mixed-type preprocessing, and trend detrending. |
 | `ensembles.py` | Tree, random forest, and histogram boosting builders plus tree-depth CV scores. |
-| `glm.py` | Binary logit, Poisson, and Gamma inference summaries. |
+| `glm.py` | Binary logit, Poisson, Gamma, and estimated-dispersion NB2 inference summaries. |
 | `plotting.py` | Optional selection plots and diagnostics for classification predictions and fitted clusters. |
 | `stats_tests.py` | Existing one-sample t-test simulation. |
 
@@ -338,6 +338,25 @@ training-fit inference, while predictive classifier evaluation belongs to
 the validation helpers. Use finite, aligned, full-rank numeric predictors and
 handle missing data before fitting. See the
 [GLM inference notebook](../../notebooks/showcase/tabular/glm_inference.ipynb).
+
+`fit_negative_binomial_summary` fits NB2 counts with variance
+`mu + dispersion_alpha * mu**2`. Unlike the GLM Negative Binomial family with
+a fixed dispersion input, this helper estimates `dispersion_alpha` from the
+data. Its coefficient table excludes that dispersion parameter, so
+`exp_estimate` and exponentiated intervals are incidence-rate ratios for
+predictors only. The result reports the dispersion estimate, its approximate
+Wald interval, log likelihood, AIC, fitted means, and response residuals.
+Exposure and offset follow the Poisson input contract. Failed or unidentified
+fits raise an error. `plot_glm_coefficient_intervals` accepts this summary too.
+`predict_count_mean` accepts a Poisson or NB2 summary and new feature rows;
+new-row exposure or offset must be supplied again because it is not inferred
+from the training data. The function preserves the new rows' pandas index.
+
+Compare Poisson and NB2 AIC only when they use the same outcome rows,
+predictors, and exposure or offset. A lower training AIC helps compare their
+likelihood fit but is not a held-out performance estimate. Compare predicted
+means on separate validation rows with the same metric too. See the
+[count-model notebook](../../notebooks/showcase/tabular/negative_binomial_counts.ipynb).
 
 ## Verification and Examples
 

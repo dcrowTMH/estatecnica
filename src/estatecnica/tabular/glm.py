@@ -32,6 +32,24 @@ class GlmSummaryResult:
     cov_type: str
 
 
+@dataclass(frozen=True)
+class NegativeBinomialSummaryResult:
+    """Estimated NB2 dispersion and log-linked count-model inference."""
+
+    coefficients: pd.DataFrame
+    dispersion_alpha: float
+    dispersion_std_error: float
+    dispersion_ci_lower: float
+    dispersion_ci_upper: float
+    log_likelihood: float
+    aic: float
+    n_observations: int
+    df_resid: float
+    fitted: pd.Series
+    residuals: pd.Series
+    cov_type: str
+
+
 def _check_options(cov_type, alpha):
     if cov_type not in ("nonrobust", "HC0", "HC1", "HC3"):
         raise ValueError("cov_type must be nonrobust, HC0, HC1, or HC3")
@@ -143,3 +161,98 @@ def fit_glm_summary(X: pd.DataFrame, y: pd.Series, family="poisson",
     if not fitted.converged:
         raise ValueError(f"{family} GLM did not converge")
     return _summarize(fitted, y, family, "log", alpha, cov_type)
+
+
+def fit_negative_binomial_summary(X: pd.DataFrame, y: pd.Series,
+                                  exposure=None, offset=None,
+                                  add_intercept=True, cov_type="nonrobust",
+                                  alpha=0.05) -> NegativeBinomialSummaryResult:
+    """Fit NB2 counts with estimated dispersion and optional exposure.
+
+    ``exposure`` is a positive opportunity measure; ``offset`` is already on
+    the log scale. The NB2 variance is ``mu + dispersion_alpha * mu**2``.
+    This is a training-fit inference summary, not held-out prediction.
+    """
+    design = _ols_inputs(X, y, add_intercept)
+    _check_options(cov_type, alpha)
+    _check_count_target(y)
+    if not y.gt(0).any():
+        raise ValueError("negative binomial needs at least one positive count")
+    checked_exposure = _check_vector(exposure, y.index, "exposure", positive=True)
+    checked_offset = _check_vector(offset, y.index, "offset")
+    try:
+        fitted = sm.NegativeBinomial(
+            y, design, loglike_method="nb2",
+            exposure=checked_exposure.to_numpy() if checked_exposure is not None else None,
+            offset=checked_offset.to_numpy() if checked_offset is not None else None,
+        ).fit(disp=False, cov_type=cov_type)
+    except (ValueError, np.linalg.LinAlgError) as exc:
+        raise ValueError("negative binomial fit failed; check count variation and predictors") from exc
+    if not fitted.mle_retvals.get("converged", False):
+        raise ValueError("negative binomial fit did not converge")
+    if (not np.isfinite(fitted.params).all() or not np.isfinite(fitted.bse).all()
+            or fitted.params["alpha"] <= 0):
+        raise ValueError("negative binomial estimates are not finite and identifiable")
+    intervals = fitted.conf_int(alpha=alpha)
+    terms = design.columns
+    coefficients = pd.DataFrame({
+        "estimate": fitted.params.loc[terms],
+        "exp_estimate": np.exp(fitted.params.loc[terms]),
+        "std_error": fitted.bse.loc[terms],
+        "z_stat": fitted.tvalues.loc[terms],
+        "p_value": fitted.pvalues.loc[terms],
+        "ci_lower": intervals.loc[terms, 0],
+        "ci_upper": intervals.loc[terms, 1],
+        "exp_ci_lower": np.exp(intervals.loc[terms, 0]),
+        "exp_ci_upper": np.exp(intervals.loc[terms, 1]),
+    })
+    predicted = pd.Series(fitted.predict(), index=y.index, name="fitted")
+    return NegativeBinomialSummaryResult(
+        coefficients=coefficients,
+        dispersion_alpha=float(fitted.params["alpha"]),
+        dispersion_std_error=float(fitted.bse["alpha"]),
+        dispersion_ci_lower=float(intervals.loc["alpha", 0]),
+        dispersion_ci_upper=float(intervals.loc["alpha", 1]),
+        log_likelihood=float(fitted.llf), aic=float(fitted.aic),
+        n_observations=len(y), df_resid=float(fitted.df_resid),
+        fitted=predicted,
+        residuals=pd.Series(y - predicted, index=y.index, name="residual"),
+        cov_type=cov_type,
+    )
+
+
+def predict_count_mean(summary, X: pd.DataFrame, exposure=None,
+                       offset=None) -> pd.Series:
+    """Predict Poisson or NB2 mean counts for new aligned feature rows.
+
+    Supply new-row exposure or offset explicitly. The fitted summaries do not
+    carry these values forward to prediction rows.
+    """
+    if not (isinstance(summary, NegativeBinomialSummaryResult) or
+            (isinstance(summary, GlmSummaryResult) and summary.family == "poisson")):
+        raise ValueError("summary must be a Poisson or negative binomial result")
+    if not isinstance(X, pd.DataFrame) or X.empty or not X.columns.is_unique:
+        raise ValueError("X must be a nonempty DataFrame with unique columns")
+    coefficients = summary.coefficients["estimate"]
+    features = coefficients.index.drop("const", errors="ignore")
+    if set(X.columns) != set(features) or len(X.columns) != len(features):
+        raise ValueError("X columns must match the fitted count-model features")
+    try:
+        matrix = X.loc[:, features].to_numpy(dtype=float)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("X must be numeric") from exc
+    if not np.isfinite(matrix).all():
+        raise ValueError("X must contain finite numeric values")
+    checked_exposure = _check_vector(exposure, X.index, "exposure", positive=True)
+    checked_offset = _check_vector(offset, X.index, "offset")
+    linear = matrix @ coefficients.loc[features].to_numpy(dtype=float)
+    if "const" in coefficients.index:
+        linear += float(coefficients["const"])
+    if checked_exposure is not None:
+        linear += np.log(checked_exposure.to_numpy())
+    if checked_offset is not None:
+        linear += checked_offset.to_numpy()
+    mean = np.exp(linear)
+    if not np.isfinite(mean).all():
+        raise ValueError("predicted counts are not finite")
+    return pd.Series(mean, index=X.index, name="predicted_mean")
