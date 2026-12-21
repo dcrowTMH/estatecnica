@@ -222,10 +222,24 @@ Fit any learned imputer inside a pipeline on training rows only. For grouped
 observations, `compare_imputation_pipelines` requires a caller-supplied
 group-aware splitter. A `"passthrough"` candidate supports comparing a
 missing-native estimator with imputed alternatives. These prediction helpers
-do not provide Rubin-pooled coefficient inference; that remains a separate
-planned workflow. The
+are distinct from the inferential pooling workflow below. The
 [missing-data notebook](../../notebooks/showcase/tabular/missing_data_workflow.ipynb)
 demonstrates the training and validation boundary.
+
+`pool_multiple_imputation_ols` accepts finite numeric predictors with at
+least one missing value and a complete, aligned numeric outcome. It adds the
+observed outcome to the stochastic chained imputation model, never imputes
+the outcome, fits classical OLS to each completed table, and combines
+coefficient estimates and variances using Rubin's rules. Its default is 20
+imputations. The result reports each coefficient's within, between, and total
+variance, Barnard-Rubin degrees of freedom, pooled interval, p-value, and
+fraction of missing information, plus an imputation audit table.
+`plot_pooled_ols_intervals` can compare those intervals with complete-case
+OLS. The workflow assumes a plausible continuous-variable imputation model
+and a defensible missing-data mechanism; its diagnostics cannot establish
+MAR or rule out MNAR. Use it for inference on analysis rows, while predictive
+imputation remains inside train-fitted validation pipelines. See the
+[multiple-imputation notebook](../../notebooks/showcase/tabular/multiple_imputation_ols.ipynb).
 
 ## Feature Transformation and PCA
 

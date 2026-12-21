@@ -24,6 +24,45 @@ from .transforms import PCASummaryResult, make_power_transformer
 from .regression import OlsSummaryResult
 from .feature_selection import RegularizationPathResult
 from .glm import GlmSummaryResult, NegativeBinomialSummaryResult
+from .multiple_imputation import PooledOlsResult
+
+
+def plot_pooled_ols_intervals(pooled: PooledOlsResult, complete_case=None,
+                              exclude_intercept=True, ax=None,
+                              show=True) -> Axes:
+    """Compare pooled OLS intervals with optional complete-case intervals."""
+    if not isinstance(pooled, PooledOlsResult):
+        raise ValueError("pooled must be a PooledOlsResult")
+    if complete_case is not None and not isinstance(complete_case, OlsSummaryResult):
+        raise ValueError("complete_case must be an OlsSummaryResult")
+    coefficients = (pooled.coefficients.drop(index="const", errors="ignore")
+                    if exclude_intercept else pooled.coefficients)
+    if coefficients.empty:
+        raise ValueError("no coefficients remain to plot")
+    if ax is None:
+        _, ax = plt.subplots()
+    positions = np.arange(len(coefficients))
+
+    def draw(frame, where, label):
+        estimates = frame["estimate"].to_numpy(dtype=float)
+        errors = np.vstack((estimates - frame["ci_lower"].to_numpy(dtype=float),
+                            frame["ci_upper"].to_numpy(dtype=float) - estimates))
+        ax.errorbar(estimates, where, xerr=errors, fmt="o", capsize=3, label=label)
+
+    draw(coefficients, positions + (0.12 if complete_case is not None else 0),
+         "Multiple imputation")
+    if complete_case is not None:
+        if not coefficients.index.isin(complete_case.coefficients.index).all():
+            raise ValueError("complete-case result must contain the pooled terms")
+        draw(complete_case.coefficients.loc[coefficients.index],
+             positions - 0.12, "Complete case")
+    ax.axvline(0, color="black", linestyle="--")
+    ax.set(yticks=positions, yticklabels=coefficients.index.tolist(),
+           xlabel="OLS coefficient")
+    ax.legend()
+    if show:
+        plt.show()
+    return ax
 
 
 def plot_glm_coefficient_intervals(summary: GlmSummaryResult,
@@ -54,6 +93,7 @@ def plot_glm_coefficient_intervals(summary: GlmSummaryResult,
     if show:
         plt.show()
     return ax
+
 
 def plot_tree_depth_scores(scores: pd.DataFrame, ax: Optional[Axes] = None,
                            show=True) -> Axes:

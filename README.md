@@ -47,6 +47,12 @@ within each CV fold. The [missing-data notebook](notebooks/showcase/tabular/miss
 shows a train/validation workflow. For time series,
 `fill_time_series_gaps` uses past values by default and requires an explicit
 option for interpolation that looks into the future.
+For numeric OLS inference with incomplete predictors and a complete outcome,
+`pool_multiple_imputation_ols` combines stochastic imputations with Rubin's
+rules and reports pooled intervals. The [multiple-imputation notebook](notebooks/showcase/tabular/multiple_imputation_ols.ipynb)
+compares it with complete-case OLS; this workflow does not identify a missingness
+mechanism or replace predictive train/validation pipelines.
+
 `conformal_regression_intervals(fitted_model,
 X_cal, y_cal, X_test, alpha=0.1)` returns split-conformal regression intervals.
 Fit the model without calibration or test rows; marginal coverage requires
