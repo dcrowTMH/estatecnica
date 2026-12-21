@@ -1,7 +1,7 @@
 # Advanced Regression & Nonlinear Supervised Models Plan
 
 Date: 2026-12-19
-Status: Tree and ensemble builders implemented; GLMs and broader diagnostics remain planned
+Status: Tree and ensemble builders plus focused GLM inference implemented; NB2 and broader diagnostics remain planned
 Target Domain: `estatecnica.tabular`
 
 ## Implemented Increment (2026-12-20)
@@ -15,6 +15,16 @@ permutation importance helper supports interpretation on validation rows.
 Histogram boosting accepts numeric NaNs without a separate imputer. GLM
 inference, pruning-path search, partial dependence, and quantile models remain
 planned increments.
+
+## GLM Inference Increment (2026-12-20)
+
+`tabular/glm.py` adds binary 0/1 logit summaries, log-linked Poisson counts
+with exposure or offset, and log-linked Gamma summaries for positive outcomes.
+Coefficient intervals may use classical or HC0/HC1/HC3 covariance. Exponentiated
+intervals, a Poisson Pearson dispersion screening flag, a coefficient plot,
+tests, and a notebook are included. This increment does not auto-select a
+family from a diagnostic p-value. Multiclass logit, calibration plots, and
+richer GLM diagnostics remain open.
 
 ## Goal Description
 

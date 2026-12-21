@@ -29,6 +29,7 @@ from .feature_selection import (
     make_elasticnet_regressor, make_lasso_regressor, make_ridge_regressor,
     nested_selection_scores, regularization_path_scores,
 )
+from .glm import GlmSummaryResult, fit_glm_summary, fit_logit_summary
 from .missing import (
     CompleteCaseResult,
     GroupImputer,
@@ -56,6 +57,7 @@ from .outliers import (
 )
 from .plotting import (plot_bootstrap_distribution, plot_coefficient_intervals,
                        plot_ecdf_bands,
+                       plot_glm_coefficient_intervals,
                        plot_group_comparison, plot_lowess_fit,
                        plot_missing_correlation, plot_missing_matrix,
                        plot_missing_summary, plot_pca_biplot,
@@ -102,6 +104,7 @@ __all__ = [
     "ESDResult",
     "GrubbsResult",
     "GroupImputer",
+    "GlmSummaryResult",
     "OutlierClipper",
     "OlsSummaryResult",
     "PCASummaryResult",
@@ -129,6 +132,8 @@ __all__ = [
     "cross_validate_classifier",
     "cross_validate_regressor",
     "fit_ols_summary",
+    "fit_glm_summary",
+    "fit_logit_summary",
     "friedman_test",
     "generalized_esd_test",
     "grouped_permutation_importance",
@@ -182,6 +187,7 @@ __all__ = [
     "plot_bootstrap_distribution",
     "plot_coefficient_intervals",
     "plot_ecdf_bands",
+    "plot_glm_coefficient_intervals",
     "plot_group_comparison",
     "plot_lowess_fit",
     "plot_missing_correlation",

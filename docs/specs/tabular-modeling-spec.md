@@ -22,6 +22,7 @@ project dependencies.
 | `missing.py` | Missingness diagnostics, train-fitted imputers, and imputation comparison inside CV folds. |
 | `transforms.py` | Train-fitted power transforms, PCA reports, mixed-type preprocessing, and trend detrending. |
 | `ensembles.py` | Tree, random forest, and histogram boosting builders plus tree-depth CV scores. |
+| `glm.py` | Binary logit, Poisson, and Gamma inference summaries. |
 | `plotting.py` | Optional selection plots and diagnostics for classification predictions and fitted clusters. |
 | `stats_tests.py` | Existing one-sample t-test simulation. |
 
@@ -317,6 +318,26 @@ training and validation curves. For interpretation, evaluate a fitted model
 before calling `grouped_permutation_importance` on separate validation rows;
 correlated predictors can split or hide individual importance. See the
 [tree and ensemble notebook](../../notebooks/showcase/tabular/advanced_regression_trees.ipynb).
+
+## Generalized Linear Model Inference
+
+`fit_logit_summary` fits a binary 0/1 response and returns log-odds
+coefficients, odds ratios, confidence intervals, McFadden pseudo-R², fitted
+probabilities, and response residuals. `fit_glm_summary` fits nonnegative
+integer Poisson counts or strictly positive Gamma outcomes. Both use a log
+link, so exponentiated coefficients are multiplicative mean ratios. A Poisson
+exposure must be positive and aligned with `X` and `y`; a supplied offset is
+already on the log scale. Both are fixed at coefficient one in the predictor.
+
+The default covariance is classical for binary logit and HC3 for Poisson and
+Gamma. HC0, HC1, and HC3 are optional. Poisson `overdispersed` flags a Pearson
+chi-square / residual-df ratio above 1.5 as a screening heuristic; it does not
+establish a distribution or select a replacement model. `plot_glm_coefficient_intervals`
+shows exponentiated intervals on a log axis by default. These functions return
+training-fit inference, while predictive classifier evaluation belongs to
+the validation helpers. Use finite, aligned, full-rank numeric predictors and
+handle missing data before fitting. See the
+[GLM inference notebook](../../notebooks/showcase/tabular/glm_inference.ipynb).
 
 ## Verification and Examples
 

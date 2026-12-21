@@ -104,6 +104,12 @@ uses separate validation and test rows. Histogram gradient boosting handles
 numeric missing values directly; impute before using a model that requires
 complete inputs.
 
+`fit_logit_summary` reports binary odds ratios and intervals, while
+`fit_glm_summary` fits Poisson counts/rates or positive Gamma outcomes with a
+log link. Poisson models can take aligned exposure or log-scale offset rows;
+the Pearson dispersion ratio is a diagnostic, not an automatic model switch.
+See the [GLM inference notebook](notebooks/showcase/tabular/glm_inference.ipynb).
+
 Notebook layout:
 
 - `notebooks/showcase/time_series/` for time-series walkthroughs

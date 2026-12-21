@@ -23,7 +23,37 @@ from .stats_tests import ecdf_with_bands, lowess_smooth
 from .transforms import PCASummaryResult, make_power_transformer
 from .regression import OlsSummaryResult
 from .feature_selection import RegularizationPathResult
+from .glm import GlmSummaryResult
 
+
+def plot_glm_coefficient_intervals(summary: GlmSummaryResult,
+                                   exponentiate=True, exclude_intercept=True,
+                                   ax=None, show=True) -> Axes:
+    """Plot odds ratios or mean ratios with confidence intervals."""
+    if not isinstance(summary, GlmSummaryResult):
+        raise ValueError("summary must be a GlmSummaryResult")
+    coefficients = (summary.coefficients.drop(index="const", errors="ignore")
+                    if exclude_intercept else summary.coefficients)
+    if coefficients.empty:
+        raise ValueError("no coefficients remain to plot")
+    prefix = "exp_" if exponentiate else ""
+    estimates = coefficients[f"{prefix}estimate"].to_numpy()
+    lower = coefficients[f"{prefix}ci_lower"].to_numpy()
+    upper = coefficients[f"{prefix}ci_upper"].to_numpy()
+    if ax is None:
+        _, ax = plt.subplots()
+    positions = np.arange(len(coefficients))
+    ax.errorbar(estimates, positions,
+                xerr=np.vstack((estimates - lower, upper - estimates)),
+                fmt="o", capsize=3)
+    ax.axvline(1 if exponentiate else 0, color="black", linestyle="--")
+    if exponentiate:
+        ax.set_xscale("log")
+    ax.set(yticks=positions, yticklabels=coefficients.index.tolist(),
+           xlabel="Odds or mean ratio" if exponentiate else "Coefficient")
+    if show:
+        plt.show()
+    return ax
 
 def plot_tree_depth_scores(scores: pd.DataFrame, ax: Optional[Axes] = None,
                            show=True) -> Axes:
