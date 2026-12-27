@@ -275,6 +275,24 @@ outcomes. Pooled intervals are for individual dummy coefficients; they are
 not an overall test of a multi-level factor. See the
 [categorical-imputation notebook](../../notebooks/showcase/tabular/categorical_imputation_ols.ipynb).
 
+`pool_mixed_imputation_ols(X, y, categorical_column, reference=None)`
+handles one incomplete categorical predictor together with one or more
+incomplete numeric predictors. It starts independent chains with observed
+numeric medians and the observed categorical mode. In each cycle, it draws
+missing numeric values from Bayesian-ridge posterior predictive distributions
+conditional on the current other predictors, category indicators, and the
+complete outcome. It then fits a multinomial logit on observed category rows,
+draws its parameters from an asymptotic normal approximation, and samples the
+missing categories. After `n_cycles` (default 5), each completed dataset is
+fit with the same OLS dummy coding and pooled by Rubin's rules. The result
+reports imputed category counts and means of imputed numeric values per draw.
+This is an approximate fully conditional workflow; increase `n_cycles` and
+inspect stability when conclusions matter. It does not diagnose convergence,
+support multiple incomplete categorical columns, or impute missing outcomes.
+As with the other pooled helpers, use it for inference on analysis rows rather
+than predictive cross-validation. See the
+[mixed-imputation notebook](../../notebooks/showcase/tabular/mixed_imputation_ols.ipynb).
+
 ## Feature Transformation and PCA
 
 `skewness_report` describes numeric columns without automatically selecting a
