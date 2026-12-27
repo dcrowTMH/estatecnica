@@ -4,7 +4,10 @@ from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
+import statsmodels.api as sm
+from scipy.special import softmax
 from scipy.stats import t
+from sklearn.preprocessing import StandardScaler
 
 from .missing import make_iterative_imputer
 from .regression import fit_ols_summary
@@ -32,6 +35,16 @@ class OlsSensitivityResult:
     n_imputations: int
     n_observations: int
     missing_count: int
+
+
+@dataclass(frozen=True)
+class PooledCategoricalOlsResult(PooledOlsResult):
+    """Pooled OLS result with a stable categorical reference level."""
+
+    categorical_column: str
+    levels: tuple
+    reference: object
+    imputed_counts: pd.DataFrame
 
 
 def _pool_ols_coefficients(estimates, variances, terms, complete_df, alpha):
@@ -245,3 +258,119 @@ def sensitivity_multiple_imputation_ols(
         per_imputation=pd.DataFrame(rows), shifted_column=column,
         deltas=scenarios, n_imputations=n_imputations,
         n_observations=len(y), missing_count=int(missing_mask.sum()))
+
+
+def pool_categorical_imputation_ols(
+        X: pd.DataFrame, y: pd.Series, categorical_column: str,
+        reference=None, n_imputations=20, random_state=42,
+        alpha=0.05) -> PooledCategoricalOlsResult:
+    """Pool OLS after imputing one incomplete categorical predictor.
+
+    Other predictors and the outcome must be complete and numeric. A
+    multinomial logit model conditions on them, draws model parameters from
+    an asymptotic normal approximation, then samples missing categories from
+    the resulting probabilities. This requires adequate observations in each
+    category and a well-specified conditional model. Dummy terms retain the
+    same reference level across imputations.
+    """
+    if not isinstance(X, pd.DataFrame) or X.empty or not X.columns.is_unique:
+        raise ValueError("X must be a nonempty DataFrame with unique columns")
+    if not isinstance(y, pd.Series) or not X.index.equals(y.index):
+        raise ValueError("y must be a complete Series aligned with X")
+    if not isinstance(categorical_column, str) or categorical_column not in X.columns:
+        raise ValueError("categorical_column must name a column in X")
+    if (not isinstance(n_imputations, int) or isinstance(n_imputations, bool)
+            or n_imputations < 2):
+        raise ValueError("n_imputations must be an integer of at least 2")
+    if (not isinstance(random_state, int) or isinstance(random_state, bool)
+            or random_state < 0):
+        raise ValueError("random_state must be a nonnegative integer")
+    if (not isinstance(alpha, (int, float, np.number)) or isinstance(alpha, bool)
+            or not np.isfinite(alpha) or not 0 < alpha < 1):
+        raise ValueError("alpha must be in (0, 1)")
+    category = X[categorical_column]
+    missing = category.isna().to_numpy()
+    if not missing.any():
+        raise ValueError("categorical_column must have missing values")
+    try:
+        levels = tuple(sorted(pd.unique(category.loc[~missing])))
+    except TypeError as exc:
+        raise ValueError("categorical levels must be mutually orderable") from exc
+    if len(levels) < 2:
+        raise ValueError("categorical_column needs at least two observed levels")
+    if reference is None:
+        reference = levels[0]
+    if reference not in levels:
+        raise ValueError("reference must be an observed category")
+    levels = (reference,) + tuple(level for level in levels if level != reference)
+    numeric_columns = [name for name in X.columns if name != categorical_column]
+    try:
+        numeric = X[numeric_columns].to_numpy(dtype=float)
+        target = y.to_numpy(dtype=float)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("other predictors and y must be numeric") from exc
+    if not np.isfinite(numeric).all() or not np.isfinite(target).all():
+        raise ValueError("other predictors and y must be complete and finite")
+    term_names = numeric_columns + [f"{categorical_column}[{level}]" for level in levels[1:]]
+    if len(set(term_names + ["const"])) != len(term_names) + 1:
+        raise ValueError("numeric and categorical coefficient names must be unique")
+    n_parameters = 1 + len(term_names)
+    if len(y) <= n_parameters:
+        raise ValueError("need more rows than OLS parameters")
+
+    conditions = np.column_stack([numeric, target])
+    standardized = StandardScaler().fit_transform(conditions)
+    predictors = sm.add_constant(standardized, has_constant="add")
+    if np.linalg.matrix_rank(predictors[~missing]) < predictors.shape[1]:
+        raise ValueError("observed-category imputation predictors are rank deficient")
+    codes = pd.Categorical(category, categories=levels).codes
+    try:
+        model = sm.MNLogit(codes[~missing], predictors[~missing]).fit(
+            method="newton", maxiter=200, disp=False)
+    except (ValueError, np.linalg.LinAlgError) as exc:
+        raise ValueError("categorical imputation model could not be fitted") from exc
+    if not model.mle_retvals.get("converged", False):
+        raise ValueError("categorical imputation model did not converge")
+    parameters = np.asarray(model.params, dtype=float)
+    covariance = np.asarray(model.cov_params(), dtype=float)
+    mean = parameters.ravel(order="F")
+    if (not np.isfinite(mean).all() or not np.isfinite(covariance).all()
+            or np.linalg.eigvalsh(covariance).min() <= 0):
+        raise ValueError("categorical imputation covariance is not positive definite")
+
+    rng = np.random.default_rng(random_state)
+    estimates, variances, rows, count_rows = [], [], [], []
+    terms = None
+    for number in range(1, n_imputations + 1):
+        drawn = rng.multivariate_normal(mean, covariance).reshape(parameters.shape,
+                                                                   order="F")
+        logits = np.column_stack([np.zeros(missing.sum()), predictors[missing] @ drawn])
+        probabilities = softmax(logits, axis=1)
+        sampled = np.sum(rng.random(missing.sum())[:, None] >
+                         np.cumsum(probabilities, axis=1)[:, :-1], axis=1)
+        completed_codes = codes.copy()
+        completed_codes[missing] = sampled
+        count_rows.extend({"imputation": number, "level": level,
+                           "imputed_count": int(np.count_nonzero(sampled == index))}
+                          for index, level in enumerate(levels))
+        design = pd.DataFrame(numeric, index=X.index, columns=numeric_columns)
+        for level_number, name in enumerate(term_names[len(numeric_columns):], start=1):
+            design[name] = (completed_codes == level_number).astype(float)
+        fit = fit_ols_summary(design, pd.Series(target, index=y.index), compute_vif=False)
+        coefficients = fit.coefficients
+        if terms is None:
+            terms = coefficients.index
+        estimates.append(coefficients.loc[terms, "estimate"].to_numpy(dtype=float))
+        variances.append(coefficients.loc[terms, "std_error"].to_numpy(dtype=float)**2)
+        rows.extend({"imputation": number, "term": term,
+                     "estimate": float(coefficients.loc[term, "estimate"]),
+                     "within_variance": float(coefficients.loc[term, "std_error"]**2)}
+                    for term in terms)
+    pooled = _pool_ols_coefficients(estimates, variances, terms,
+                                    len(y) - n_parameters, alpha)
+    return PooledCategoricalOlsResult(
+        coefficients=pooled, per_imputation=pd.DataFrame(rows),
+        n_imputations=n_imputations, n_observations=len(y),
+        missing_counts=X.isna().sum().rename("missing_count"),
+        categorical_column=categorical_column, levels=levels, reference=reference,
+        imputed_counts=pd.DataFrame(count_rows))

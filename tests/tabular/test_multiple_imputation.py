@@ -11,6 +11,7 @@ import pandas as pd
 
 from estatecnica.tabular import (fit_ols_summary, plot_ols_sensitivity,
                                  plot_pooled_ols_intervals,
+                                 pool_categorical_imputation_ols,
                                  pool_multiple_imputation_ols,
                                  sensitivity_multiple_imputation_ols)
 from estatecnica.tabular.multiple_imputation import _pool_ols_coefficients
@@ -132,6 +133,76 @@ class MultipleImputationTests(unittest.TestCase):
             with self.subTest(column=column, deltas=deltas):
                 with self.assertRaisesRegex(ValueError, message):
                     sensitivity_multiple_imputation_ols(X, y, column, deltas)
+
+    def test_categorical_imputation_pools_multilevel_ols(self):
+        rng = np.random.default_rng(38)
+        n = 250
+        z = rng.normal(size=n)
+        category = rng.choice(["A", "B", "C"], size=n, p=[0.4, 0.35, 0.25])
+        y = pd.Series(1 + 0.6*z + 1.5*(category == "B")
+                      - 0.9*(category == "C") + rng.normal(scale=0.8, size=n))
+        X = pd.DataFrame({"z": z, "group": category.astype(object)})
+        X.loc[rng.choice(n, size=55, replace=False), "group"] = None
+        original = X.copy(deep=True)
+        designs = []
+        real_fit = fit_ols_summary
+
+        def capture_fit(predictors, outcome, **kwargs):
+            designs.append(predictors.copy(deep=True))
+            return real_fit(predictors, outcome, **kwargs)
+
+        with patch("estatecnica.tabular.multiple_imputation.fit_ols_summary",
+                   side_effect=capture_fit):
+            result = pool_categorical_imputation_ols(
+                X, y, "group", reference="A", n_imputations=6, random_state=9)
+        self.assertTrue(X.equals(original))
+        self.assertEqual(result.levels, ("A", "B", "C"))
+        self.assertEqual(result.missing_counts.loc["group"], 55)
+        self.assertTrue((result.imputed_counts.groupby("imputation")
+                         .imputed_count.sum() == 55).all())
+        self.assertEqual(result.coefficients.index.tolist(),
+                         ["const", "z", "group[B]", "group[C]"])
+        self.assertAlmostEqual(result.coefficients.loc["group[B]", "estimate"],
+                               1.5, delta=0.45)
+        self.assertAlmostEqual(result.coefficients.loc["group[C]", "estimate"],
+                               -0.9, delta=0.45)
+        self.assertGreater(result.coefficients.loc["group[B]", "between_variance"], 0)
+        for design in designs:
+            for level in ("B", "C"):
+                np.testing.assert_array_equal(
+                    design.loc[X.group.notna(), f"group[{level}]"],
+                    (X.loc[X.group.notna(), "group"] == level).astype(float))
+        repeated = pool_categorical_imputation_ols(
+            X, y, "group", reference="A", n_imputations=6, random_state=9)
+        pd.testing.assert_frame_equal(result.coefficients, repeated.coefficients)
+        ax = plot_pooled_ols_intervals(result, show=False)
+        self.assertTrue(ax.has_data())
+        plt.close("all")
+
+    def test_categorical_imputation_handles_binary_and_rejects_bad_inputs(self):
+        rng = np.random.default_rng(40)
+        n = 110
+        group = rng.choice(["no", "yes"], size=n)
+        z = rng.normal(size=n)
+        y = pd.Series(2 + z + 1.2*(group == "yes") + rng.normal(size=n))
+        X = pd.DataFrame({"group": group.astype(object), "z": z})
+        X.loc[::4, "group"] = None
+        result = pool_categorical_imputation_ols(X, y, "group", n_imputations=4)
+        self.assertEqual(result.levels, ("no", "yes"))
+        self.assertIn("group[yes]", result.coefficients.index)
+        without_numeric = pool_categorical_imputation_ols(
+            X[["group"]], y, "group", n_imputations=4)
+        self.assertEqual(without_numeric.coefficients.index.tolist(),
+                         ["const", "group[yes]"])
+        with self.assertRaisesRegex(ValueError, "reference"):
+            pool_categorical_imputation_ols(X, y, "group", reference="unknown")
+        with self.assertRaisesRegex(ValueError, "complete"):
+            pool_categorical_imputation_ols(X.assign(z=X.z.mask(X.index == 1)), y,
+                                            "group")
+        with self.assertRaisesRegex(ValueError, "two observed"):
+            pool_categorical_imputation_ols(X.assign(group=["no" if value is not None
+                                                           else None for value in X.group]),
+                                            y, "group")
 
 
 if __name__ == "__main__":
