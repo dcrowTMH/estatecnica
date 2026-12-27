@@ -1,6 +1,7 @@
 """Rubin pooling math and stochastic numeric OLS imputation."""
 
 import unittest
+from unittest.mock import patch
 
 import matplotlib
 matplotlib.use("Agg")
@@ -8,8 +9,10 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from estatecnica.tabular import (fit_ols_summary, plot_pooled_ols_intervals,
-                                 pool_multiple_imputation_ols)
+from estatecnica.tabular import (fit_ols_summary, plot_ols_sensitivity,
+                                 plot_pooled_ols_intervals,
+                                 pool_multiple_imputation_ols,
+                                 sensitivity_multiple_imputation_ols)
 from estatecnica.tabular.multiple_imputation import _pool_ols_coefficients
 
 
@@ -68,6 +71,67 @@ class MultipleImputationTests(unittest.TestCase):
             pool_multiple_imputation_ols(X.assign(z=np.nan), y)
         with self.assertRaisesRegex(ValueError, "n_imputations"):
             pool_multiple_imputation_ols(X, y, n_imputations=1)
+
+    def test_sensitivity_reuses_draws_and_shifts_only_missing_cells(self):
+        rng = np.random.default_rng(92)
+        n = 85
+        x = rng.normal(size=n)
+        z = rng.normal(size=n)
+        X = pd.DataFrame({"x": x, "z": z})
+        X.loc[::5, "x"] = np.nan
+        X.loc[2::7, "z"] = np.nan
+        y = pd.Series(1 + 1.7*x - 0.4*z + rng.normal(scale=0.6, size=n))
+        original = X.copy(deep=True)
+        draws = []
+        real_fit = fit_ols_summary
+
+        def capture_fit(predictors, outcome, **kwargs):
+            draws.append(predictors.copy(deep=True))
+            return real_fit(predictors, outcome, **kwargs)
+
+        with patch("estatecnica.tabular.multiple_imputation.fit_ols_summary",
+                   side_effect=capture_fit):
+            result = sensitivity_multiple_imputation_ols(
+                X, y, "x", [2.0, -2.0], n_imputations=4,
+                max_iter=3, random_state=13)
+        self.assertTrue(X.equals(original))
+        self.assertEqual(result.deltas, (-2.0, 0.0, 2.0))
+        self.assertEqual(result.missing_count, 17)
+        self.assertEqual(len(result.per_imputation), 4 * 3 * 3)
+        for offset in range(0, len(draws), 3):
+            low, baseline, high = (draws[offset + index] for index in range(3))
+            np.testing.assert_allclose(
+                low.loc[X.x.isna(), "x"], baseline.loc[X.x.isna(), "x"] - 2)
+            np.testing.assert_allclose(
+                high.loc[X.x.isna(), "x"], baseline.loc[X.x.isna(), "x"] + 2)
+            pd.testing.assert_series_equal(low["z"], baseline["z"])
+            pd.testing.assert_series_equal(high["z"], baseline["z"])
+            np.testing.assert_allclose(high.loc[X.x.notna(), "x"], X.loc[X.x.notna(), "x"])
+        baseline = pool_multiple_imputation_ols(X, y, n_imputations=4,
+                                                max_iter=3, random_state=13)
+        at_zero = result.coefficients.loc[result.coefficients.delta == 0].set_index("term")
+        pd.testing.assert_frame_equal(at_zero[baseline.coefficients.columns],
+                                      baseline.coefficients, check_names=False)
+        estimates = result.coefficients.loc[result.coefficients.term == "x", "estimate"]
+        self.assertGreater(estimates.max() - estimates.min(), 0.01)
+        ax = plot_ols_sensitivity(result, "x", show=False)
+        self.assertTrue(ax.has_data())
+        plt.close("all")
+
+    def test_sensitivity_rejects_invalid_scenarios(self):
+        X = pd.DataFrame({"x": [1., np.nan, 3., 4., 5., 6.],
+                          "z": [2., 3., 4., 5., 6., 7.]})
+        y = pd.Series([2., 4., 5., 8., 9., 12.])
+        for column, deltas, message in [
+                ("unknown", [1], "column"),
+                ("z", [1], "missing"),
+                ("x", [0], "nonzero"),
+                ("x", [1, 1], "unique"),
+                ("x", [float("nan")], "finite"),
+                ("x", 1, "one-dimensional")]:
+            with self.subTest(column=column, deltas=deltas):
+                with self.assertRaisesRegex(ValueError, message):
+                    sensitivity_multiple_imputation_ols(X, y, column, deltas)
 
 
 if __name__ == "__main__":

@@ -24,7 +24,33 @@ from .transforms import PCASummaryResult, make_power_transformer
 from .regression import OlsSummaryResult
 from .feature_selection import RegularizationPathResult
 from .glm import GlmSummaryResult, NegativeBinomialSummaryResult
-from .multiple_imputation import PooledOlsResult
+from .multiple_imputation import OlsSensitivityResult, PooledOlsResult
+
+
+def plot_ols_sensitivity(result: OlsSensitivityResult, term: str,
+                         ax=None, show=True) -> Axes:
+    """Plot a pooled coefficient and interval across imputation shifts."""
+    if not isinstance(result, OlsSensitivityResult):
+        raise ValueError("result must be an OlsSensitivityResult")
+    if not isinstance(term, str) or term not in result.coefficients["term"].values:
+        raise ValueError("term must name a coefficient in the sensitivity result")
+    selected = result.coefficients.loc[result.coefficients["term"] == term]
+    if ax is None:
+        _, ax = plt.subplots()
+    delta = selected["delta"].to_numpy(dtype=float)
+    estimate = selected["estimate"].to_numpy(dtype=float)
+    lower = selected["ci_lower"].to_numpy(dtype=float)
+    upper = selected["ci_upper"].to_numpy(dtype=float)
+    ax.plot(delta, estimate, marker="o", label="Pooled estimate")
+    ax.fill_between(delta, lower, upper, alpha=0.2, label="Confidence interval")
+    ax.axhline(0, color="black", linestyle="--")
+    ax.axvline(0, color="gray", linestyle=":")
+    ax.set(xlabel=f"Shift in imputed {result.shifted_column} (original units)",
+           ylabel=f"OLS coefficient: {term}")
+    ax.legend()
+    if show:
+        plt.show()
+    return ax
 
 
 def plot_pooled_ols_intervals(pooled: PooledOlsResult, complete_case=None,

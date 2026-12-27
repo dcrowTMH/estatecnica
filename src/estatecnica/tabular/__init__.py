@@ -47,7 +47,9 @@ from .missing import (
     missing_summary,
     missingness_associations,
 )
-from .multiple_imputation import PooledOlsResult, pool_multiple_imputation_ols
+from .multiple_imputation import (OlsSensitivityResult, PooledOlsResult,
+                                  pool_multiple_imputation_ols,
+                                  sensitivity_multiple_imputation_ols)
 from .outliers import (
     ESDResult,
     GrubbsResult,
@@ -65,7 +67,7 @@ from .plotting import (plot_bootstrap_distribution, plot_coefficient_intervals,
                        plot_missing_correlation, plot_missing_matrix,
                        plot_missing_summary, plot_pca_biplot,
                        plot_pca_variance, plot_predicted_vs_actual,
-                       plot_pooled_ols_intervals,
+                       plot_ols_sensitivity, plot_pooled_ols_intervals,
                        plot_regression_diagnostics, plot_regularization_path,
                        plot_transform_comparison, plot_tree_depth_scores)
 from .regression import (OlsSummaryResult, fit_ols_summary,
@@ -112,6 +114,7 @@ __all__ = [
     "NegativeBinomialSummaryResult",
     "OutlierClipper",
     "OlsSummaryResult",
+    "OlsSensitivityResult",
     "PCASummaryResult",
     "PooledOlsResult",
     "RegressionSplit",
@@ -203,12 +206,14 @@ __all__ = [
     "plot_pca_biplot",
     "plot_pca_variance",
     "plot_predicted_vs_actual",
+    "plot_ols_sensitivity",
     "plot_pooled_ols_intervals",
     "plot_regression_diagnostics",
     "plot_regularization_path",
     "plot_transform_comparison",
     "plot_tree_depth_scores",
     "pool_multiple_imputation_ols",
+    "sensitivity_multiple_imputation_ols",
     "predict_count_mean",
     "regression_metrics",
     "regularization_path_scores",
