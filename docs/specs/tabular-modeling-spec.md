@@ -257,6 +257,24 @@ check, not a fitted MNAR mechanism or a general joint pattern-mixture model.
 The outcome must still be complete. See the
 [sensitivity notebook](../../notebooks/showcase/tabular/missing_data_sensitivity.ipynb).
 
+`pool_categorical_imputation_ols(X, y, categorical_column, reference=None)`
+handles one incomplete binary or multicategory predictor when all other
+predictors and the outcome are complete and numeric. It fits a multinomial
+logit model to observed categories, conditioned on those numeric predictors
+and the observed outcome. Each imputation draws model parameters from an
+asymptotic normal approximation and samples missing category values from the
+resulting probabilities. The OLS analysis uses the same reference category
+and dummy terms in every completed dataset. The result includes pooled
+coefficient inference, per-imputation estimates, and counts of imputed levels
+per draw. `plot_pooled_ols_intervals` also accepts this result. The default
+reference is the first sorted observed level; pass `reference` to set it
+explicitly. Adequate observations in each level, model convergence, and a
+plausible conditional model are needed. The helper does not impute multiple
+incomplete categorical columns, missing numeric predictors, or missing
+outcomes. Pooled intervals are for individual dummy coefficients; they are
+not an overall test of a multi-level factor. See the
+[categorical-imputation notebook](../../notebooks/showcase/tabular/categorical_imputation_ols.ipynb).
+
 ## Feature Transformation and PCA
 
 `skewness_report` describes numeric columns without automatically selecting a

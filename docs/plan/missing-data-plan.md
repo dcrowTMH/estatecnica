@@ -1,7 +1,7 @@
 # Missing Data Diagnostics, Non-Imputation & Imputation Plan
 
 Date: 2026-12-19
-Status: Prediction diagnostics, imputers, numeric OLS pooling, and one-predictor delta sensitivity implemented; broader MNAR workflows remain planned
+Status: Prediction diagnostics, imputers, numeric and single-categorical OLS pooling, and one-predictor delta sensitivity implemented; broader missing-data workflows remain planned
 Target Domain: `estatecnica.tabular` (`missing.py`, `multiple_imputation.py`) & `estatecnica.time_series` (temporal gap helper)
 
 ## Implementation Progress
@@ -20,8 +20,12 @@ pooled with complete-case OLS. `sensitivity_multiple_imputation_ols` tests
 user-specified additive shifts to originally missing cells of one numeric
 predictor, reusing the same imputation draws across scenarios. A plot displays
 pooled coefficient intervals against the shift. This limited post-imputation
-check does not identify the missingness mechanism. Categorical-variable
-imputation, missing outcomes, and joint MNAR modeling remain separate work.
+check does not identify the missingness mechanism.
+`pool_categorical_imputation_ols` now covers one incomplete binary or
+multicategory predictor with complete numeric covariates and a complete
+outcome. Multiple incomplete categorical predictors, missing numeric
+predictors in that workflow, missing outcomes, and joint MNAR modeling remain
+separate work.
 
 The repository currently uses scikit-learn 1.6.1, for which
 `IterativeImputer` needs the experimental import. The builder handles this
@@ -93,6 +97,7 @@ Provide a complete, leakage-safe **missing data** toolkit in `estatecnica.tabula
 - **Inferential Multiple Imputation**:
   - `pool_multiple_imputation_ols(X, y, n_imputations=20, max_iter=10, random_state=42) -> PooledOlsResult` (implemented in `multiple_imputation.py`): runs `IterativeImputer(sample_posterior=True)` with distinct seeds, fits OLS per dataset, and pools estimates, total variance $T = \bar{U} + (1 + 1/m)B$, degrees of freedom (Barnard–Rubin), and FMI (Fraction of Missing Information).
   - `sensitivity_multiple_imputation_ols(X, y, column, deltas, ...) -> OlsSensitivityResult` (implemented): includes zero as the baseline, adds each delta in original predictor units to only the originally missing cells in `column`, fits OLS and pools estimates across the same imputation draws, and returns per-scenario coefficient and audit tables. Deltas require domain justification; the output does not estimate an MNAR mechanism.
+  - `pool_categorical_imputation_ols(X, y, categorical_column, reference=None, ...) -> PooledCategoricalOlsResult` (implemented): fits a multinomial logit to observed category values using the complete outcome and complete numeric predictors; draws parameters from an asymptotic normal approximation, samples missing categories, uses a fixed reference level for OLS dummy terms, and pools termwise inference. Per-imputation level counts provide an audit. This does not provide a joint factor test or handle multiple incomplete columns.
 
 ---
 
@@ -124,4 +129,5 @@ uv run python -m unittest tests.tabular.test_plotting -v
 uv run python -m unittest discover -s tests -v
 uv run jupyter nbconvert --to notebook --execute --inplace notebooks/showcase/tabular/missing_data_workflow.ipynb
 uv run jupyter nbconvert --to notebook --execute --inplace notebooks/showcase/tabular/missing_data_sensitivity.ipynb
+uv run jupyter nbconvert --to notebook --execute --inplace notebooks/showcase/tabular/categorical_imputation_ols.ipynb
 ```
