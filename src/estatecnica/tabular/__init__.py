@@ -48,7 +48,9 @@ from .missing import (
     missingness_associations,
 )
 from .multiple_imputation import (OlsSensitivityResult, PooledCategoricalOlsResult,
-                                  PooledOlsResult, pool_categorical_imputation_ols,
+                                  PooledMixedOlsResult, PooledOlsResult,
+                                  pool_categorical_imputation_ols,
+                                  pool_mixed_imputation_ols,
                                   pool_multiple_imputation_ols,
                                   sensitivity_multiple_imputation_ols)
 from .outliers import (
@@ -118,6 +120,7 @@ __all__ = [
     "OlsSensitivityResult",
     "PCASummaryResult",
     "PooledCategoricalOlsResult",
+    "PooledMixedOlsResult",
     "PooledOlsResult",
     "RegressionSplit",
     "RegularizationPathResult",
@@ -216,6 +219,7 @@ __all__ = [
     "plot_tree_depth_scores",
     "pool_multiple_imputation_ols",
     "pool_categorical_imputation_ols",
+    "pool_mixed_imputation_ols",
     "sensitivity_multiple_imputation_ols",
     "predict_count_mean",
     "regression_metrics",

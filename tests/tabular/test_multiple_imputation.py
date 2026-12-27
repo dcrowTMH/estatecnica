@@ -12,6 +12,7 @@ import pandas as pd
 from estatecnica.tabular import (fit_ols_summary, plot_ols_sensitivity,
                                  plot_pooled_ols_intervals,
                                  pool_categorical_imputation_ols,
+                                 pool_mixed_imputation_ols,
                                  pool_multiple_imputation_ols,
                                  sensitivity_multiple_imputation_ols)
 from estatecnica.tabular.multiple_imputation import _pool_ols_coefficients
@@ -203,6 +204,71 @@ class MultipleImputationTests(unittest.TestCase):
             pool_categorical_imputation_ols(X.assign(group=["no" if value is not None
                                                            else None for value in X.group]),
                                             y, "group")
+
+    def test_mixed_imputation_preserves_observed_cells_and_pools(self):
+        rng = np.random.default_rng(74)
+        n = 180
+        x = rng.normal(size=n)
+        z = rng.normal(size=n)
+        group = rng.choice(["A", "B", "C"], size=n, p=[0.4, 0.35, 0.25])
+        y = pd.Series(2 + 1.2*x - 0.6*z + 1.3*(group == "B")
+                      - 0.8*(group == "C") + rng.normal(scale=0.8, size=n))
+        X = pd.DataFrame({"x": x, "z": z, "group": group.astype(object)})
+        X.loc[rng.choice(n, 34, replace=False), "x"] = np.nan
+        X.loc[rng.choice(n, 25, replace=False), "z"] = np.nan
+        X.loc[rng.choice(n, 30, replace=False), "group"] = None
+        original = X.copy(deep=True)
+        designs = []
+        real_fit = fit_ols_summary
+
+        def capture_fit(predictors, outcome, **kwargs):
+            designs.append(predictors.copy(deep=True))
+            return real_fit(predictors, outcome, **kwargs)
+
+        with patch("estatecnica.tabular.multiple_imputation.fit_ols_summary",
+                   side_effect=capture_fit):
+            result = pool_mixed_imputation_ols(
+                X, y, "group", reference="A", n_imputations=4,
+                n_cycles=3, random_state=12)
+        self.assertTrue(X.equals(original))
+        self.assertEqual(result.coefficients.index.tolist(),
+                         ["const", "x", "z", "group[B]", "group[C]"])
+        self.assertEqual(result.missing_counts.to_dict(),
+                         {"x": 34, "z": 25, "group": 30})
+        self.assertTrue((result.imputed_counts.groupby("imputation")
+                         .imputed_count.sum() == 30).all())
+        self.assertEqual(len(result.numeric_imputed_means), 8)
+        for design in designs:
+            for name in ("x", "z"):
+                np.testing.assert_array_equal(design.loc[X[name].notna(), name],
+                                              X.loc[X[name].notna(), name])
+            for level in ("B", "C"):
+                np.testing.assert_array_equal(
+                    design.loc[X.group.notna(), f"group[{level}]"],
+                    (X.loc[X.group.notna(), "group"] == level).astype(float))
+        repeated = pool_mixed_imputation_ols(
+            X, y, "group", reference="A", n_imputations=4,
+            n_cycles=3, random_state=12)
+        pd.testing.assert_frame_equal(result.coefficients, repeated.coefficients)
+        self.assertAlmostEqual(result.coefficients.loc["x", "estimate"], 1.2,
+                               delta=0.45)
+        ax = plot_pooled_ols_intervals(result, show=False)
+        self.assertTrue(ax.has_data())
+        plt.close("all")
+
+    def test_mixed_imputation_rejects_missing_requirements(self):
+        X = pd.DataFrame({"x": [1., 2., np.nan, 4., 5., 6., 7., 8.],
+                          "group": ["A", "B", "A", "B", None, "A", "B", "A"]})
+        y = pd.Series([2., 4., 3., 6., 7., 5., 9., 8.])
+        for predictors, outcome, kwargs, message in [
+                (X.assign(x=X.x.fillna(3)), y, {}, "incomplete numeric"),
+                (X.assign(group=X.group.fillna("A")), y, {}, "missing values"),
+                (X, y.mask(y.index == 0), {}, "complete"),
+                (X, y, {"n_cycles": 1}, "n_cycles"),
+                (X.assign(x=np.nan), y, {}, "observed finite")]:
+            with self.subTest(message=message):
+                with self.assertRaisesRegex(ValueError, message):
+                    pool_mixed_imputation_ols(predictors, outcome, "group", **kwargs)
 
 
 if __name__ == "__main__":
