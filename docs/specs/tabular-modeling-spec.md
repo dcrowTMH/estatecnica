@@ -301,6 +301,24 @@ As with the other pooled helpers, use it for inference on analysis rows rather
 than predictive cross-validation. See the
 [mixed-imputation notebook](../../notebooks/showcase/tabular/mixed_imputation_ols.ipynb).
 
+`pool_multicategorical_imputation_ols(X, y, categorical_columns, references=None)`
+extends chained OLS imputation to two or more incomplete categorical
+predictors with overlapping missingness; numeric predictors may also be
+incomplete. Pass a list of categorical column names and optionally a mapping
+such as `references={"group": "A", "tier": "low"}`. Each category model uses
+the current values of the other categories, numeric predictors, and complete
+outcome. Numeric models use indicator columns for all current categories.
+Every OLS fit uses the same dummy terms and reference levels. The result
+reports pooled termwise inference, per-imputation category counts by column,
+numeric imputed means, and per-cycle traces. Both
+`plot_mixed_imputation_trace` and `plot_pooled_ols_intervals` accept it.
+Sparse categories or near-perfect prediction may prevent a multinomial model
+from fitting; the function raises a column-specific error. Trace plots support
+visual stability checks but cannot prove convergence. Missing outcomes,
+ordinal-specific models, and joint tests of whole categorical factors remain
+outside this API. See the
+[multicategorical notebook](../../notebooks/showcase/tabular/multicategorical_imputation_ols.ipynb).
+
 ## Feature Transformation and PCA
 
 `skewness_report` describes numeric columns without automatically selecting a
