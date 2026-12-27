@@ -54,6 +54,7 @@ class PooledMixedOlsResult(PooledCategoricalOlsResult):
 
     n_cycles: int
     numeric_imputed_means: pd.DataFrame
+    chain_trace: pd.DataFrame
 
 
 def _pool_ols_coefficients(estimates, variances, terms, complete_df, alpha):
@@ -403,11 +404,13 @@ def pool_mixed_imputation_ols(
 
     One categorical predictor and at least one numeric predictor must have
     missing values; the outcome must be complete. Each imputation runs an
-    independent chain with Bayesian-ridge posterior predictive draws for
+    independent chain initialized by sampling observed values, followed by
+    Bayesian-ridge posterior predictive draws for
     incomplete numeric columns and multinomial-logit parameter/category
     draws for the categorical column. This approximate fully conditional
     specification needs plausible models and adequate cycles; convergence
-    is not established automatically.
+    is not established automatically. ``chain_trace`` records summaries of
+    imputed cells at initialization and after every cycle.
     """
     if not isinstance(X, pd.DataFrame) or X.empty or not X.columns.is_unique:
         raise ValueError("X must be a nonempty DataFrame with unique columns")
@@ -464,23 +467,44 @@ def pool_mixed_imputation_ols(
         raise ValueError("need more rows than OLS parameters")
 
     original_codes = pd.Categorical(category, categories=levels).codes
-    initial_numeric = numeric.copy()
-    for index in range(len(numeric_columns)):
-        if numeric_missing[:, index].any():
-            initial_numeric[numeric_missing[:, index], index] = np.median(
-                numeric[~numeric_missing[:, index], index])
-    initial_codes = original_codes.copy()
-    initial_codes[categorical_missing] = np.bincount(
-        original_codes[~categorical_missing], minlength=len(levels)).argmax()
     seeds = np.random.SeedSequence(random_state).spawn(n_imputations)
-    estimates, variances, rows, count_rows, mean_rows = [], [], [], [], []
+    estimates, variances, rows, count_rows, mean_rows, trace_rows = [], [], [], [], [], []
     terms = None
     numeric_y = pd.Series(target, index=y.index)
+
+    def record_trace(chain, cycle, completed_numeric, completed_codes):
+        for index, name in enumerate(numeric_columns):
+            missing_values = completed_numeric[numeric_missing[:, index], index]
+            if not len(missing_values):
+                continue
+            for statistic, value in (("mean", missing_values.mean()),
+                                     ("std", missing_values.std(ddof=0))):
+                trace_rows.append({"imputation": chain, "cycle": cycle,
+                                   "variable": name, "statistic": statistic,
+                                   "value": float(value),
+                                   "missing_count": len(missing_values)})
+        imputed_codes = completed_codes[categorical_missing]
+        for index, level in enumerate(levels):
+            trace_rows.append({"imputation": chain, "cycle": cycle,
+                               "variable": f"{categorical_column}[{level}]",
+                               "statistic": "proportion",
+                               "value": float(np.mean(imputed_codes == index)),
+                               "missing_count": len(imputed_codes)})
+
     for number, seed in enumerate(seeds, start=1):
         rng = np.random.default_rng(seed)
-        completed_numeric = initial_numeric.copy()
-        completed_codes = initial_codes.copy()
-        for _ in range(n_cycles):
+        completed_numeric = numeric.copy()
+        for index in range(len(numeric_columns)):
+            missing = numeric_missing[:, index]
+            if missing.any():
+                completed_numeric[missing, index] = rng.choice(
+                    numeric[~missing, index], size=missing.sum(), replace=True)
+        completed_codes = original_codes.copy()
+        completed_codes[categorical_missing] = rng.choice(
+            original_codes[~categorical_missing],
+            size=categorical_missing.sum(), replace=True)
+        record_trace(number, 0, completed_numeric, completed_codes)
+        for cycle in range(1, n_cycles + 1):
             category_dummies = (completed_codes[:, None] ==
                                 np.arange(1, len(levels))).astype(float)
             for index in range(len(numeric_columns)):
@@ -505,6 +529,7 @@ def pool_mixed_imputation_ols(
                 original_codes, predictors, ~categorical_missing)
             completed_codes[categorical_missing] = _sample_multinomial_codes(
                 parameters, covariance, predictors[categorical_missing], rng)
+            record_trace(number, cycle, completed_numeric, completed_codes)
         if not np.isfinite(completed_numeric).all():
             raise ValueError("numeric imputation produced nonfinite draws")
         for index, level in enumerate(levels):
@@ -540,4 +565,5 @@ def pool_mixed_imputation_ols(
         missing_counts=X.isna().sum().rename("missing_count"),
         categorical_column=categorical_column, levels=levels, reference=reference,
         imputed_counts=pd.DataFrame(count_rows), n_cycles=n_cycles,
-        numeric_imputed_means=pd.DataFrame(mean_rows))
+        numeric_imputed_means=pd.DataFrame(mean_rows),
+        chain_trace=pd.DataFrame(trace_rows))

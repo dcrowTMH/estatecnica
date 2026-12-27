@@ -9,7 +9,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from estatecnica.tabular import (fit_ols_summary, plot_ols_sensitivity,
+from estatecnica.tabular import (fit_ols_summary, plot_mixed_imputation_trace,
+                                 plot_ols_sensitivity,
                                  plot_pooled_ols_intervals,
                                  pool_categorical_imputation_ols,
                                  pool_mixed_imputation_ols,
@@ -238,6 +239,29 @@ class MultipleImputationTests(unittest.TestCase):
         self.assertTrue((result.imputed_counts.groupby("imputation")
                          .imputed_count.sum() == 30).all())
         self.assertEqual(len(result.numeric_imputed_means), 8)
+        self.assertEqual(len(result.chain_trace), 4 * 4 * (2*2 + 3))
+        initial_x = result.chain_trace.loc[
+            (result.chain_trace.cycle == 0) &
+            (result.chain_trace.variable == "x") &
+            (result.chain_trace.statistic == "mean"), "value"]
+        self.assertGreater(initial_x.nunique(), 1)
+        final_x = result.chain_trace.loc[
+            (result.chain_trace.cycle == 3) &
+            (result.chain_trace.variable == "x") &
+            (result.chain_trace.statistic == "mean"),
+            ["imputation", "value"]].set_index("imputation")["value"]
+        audit_x = result.numeric_imputed_means.loc[
+            result.numeric_imputed_means.column == "x",
+            ["imputation", "imputed_mean"]].set_index("imputation")["imputed_mean"]
+        np.testing.assert_allclose(final_x.loc[audit_x.index], audit_x)
+        final_b = result.chain_trace.loc[
+            (result.chain_trace.cycle == 3) &
+            (result.chain_trace.variable == "group[B]"),
+            ["imputation", "value"]].set_index("imputation")["value"]
+        counts_b = result.imputed_counts.loc[
+            result.imputed_counts.level == "B",
+            ["imputation", "imputed_count"]].set_index("imputation")["imputed_count"]
+        np.testing.assert_allclose(final_b.loc[counts_b.index], counts_b / 30)
         for design in designs:
             for name in ("x", "z"):
                 np.testing.assert_array_equal(design.loc[X[name].notna(), name],
@@ -250,10 +274,18 @@ class MultipleImputationTests(unittest.TestCase):
             X, y, "group", reference="A", n_imputations=4,
             n_cycles=3, random_state=12)
         pd.testing.assert_frame_equal(result.coefficients, repeated.coefficients)
+        pd.testing.assert_frame_equal(result.chain_trace, repeated.chain_trace)
         self.assertAlmostEqual(result.coefficients.loc["x", "estimate"], 1.2,
                                delta=0.45)
         ax = plot_pooled_ols_intervals(result, show=False)
         self.assertTrue(ax.has_data())
+        trace_ax = plot_mixed_imputation_trace(result, "x", show=False)
+        self.assertEqual(len(trace_ax.lines), 4)
+        category_ax = plot_mixed_imputation_trace(
+            result, "group[B]", statistic="proportion", show=False)
+        self.assertEqual(len(category_ax.lines), 4)
+        with self.assertRaisesRegex(ValueError, "trace"):
+            plot_mixed_imputation_trace(result, "group[B]", show=False)
         plt.close("all")
 
     def test_mixed_imputation_rejects_missing_requirements(self):

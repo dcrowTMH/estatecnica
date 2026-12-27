@@ -24,7 +24,33 @@ from .transforms import PCASummaryResult, make_power_transformer
 from .regression import OlsSummaryResult
 from .feature_selection import RegularizationPathResult
 from .glm import GlmSummaryResult, NegativeBinomialSummaryResult
-from .multiple_imputation import OlsSensitivityResult, PooledOlsResult
+from .multiple_imputation import (OlsSensitivityResult, PooledMixedOlsResult,
+                                  PooledOlsResult)
+
+
+def plot_mixed_imputation_trace(result: PooledMixedOlsResult, variable: str,
+                                statistic="mean", ax=None, show=True) -> Axes:
+    """Plot a per-cycle imputed-value summary for each independent chain."""
+    if not isinstance(result, PooledMixedOlsResult):
+        raise ValueError("result must be a PooledMixedOlsResult")
+    trace = result.chain_trace
+    selected = trace.loc[(trace["variable"] == variable) &
+                         (trace["statistic"] == statistic)]
+    if selected.empty:
+        raise ValueError("variable and statistic must identify a trace in result")
+    if ax is None:
+        _, ax = plt.subplots()
+    for number, group in selected.groupby("imputation", sort=True):
+        ax.plot(group["cycle"], group["value"], marker=".", alpha=0.7,
+                label=f"Chain {number}")
+    ax.set(xlabel="Imputation cycle", ylabel=f"Imputed {variable}: {statistic}")
+    if result.n_cycles <= 15:
+        ax.set_xticks(np.arange(result.n_cycles + 1))
+    if result.n_imputations <= 10:
+        ax.legend()
+    if show:
+        plt.show()
+    return ax
 
 
 def plot_ols_sensitivity(result: OlsSensitivityResult, term: str,
