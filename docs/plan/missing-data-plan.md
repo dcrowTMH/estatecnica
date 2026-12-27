@@ -1,7 +1,7 @@
 # Missing Data Diagnostics, Non-Imputation & Imputation Plan
 
 Date: 2026-12-19
-Status: Prediction-oriented diagnostics, imputers, and numeric OLS pooling implemented; sensitivity analysis remains planned
+Status: Prediction diagnostics, imputers, numeric OLS pooling, and one-predictor delta sensitivity implemented; broader MNAR workflows remain planned
 Target Domain: `estatecnica.tabular` (`missing.py`, `multiple_imputation.py`) & `estatecnica.time_series` (temporal gap helper)
 
 ## Implementation Progress
@@ -16,8 +16,12 @@ values and a complete numeric outcome, using repeated posterior draws and
 Barnard-Rubin small-sample degrees of freedom. The outcome enters the
 imputation model but is never imputed. The result exposes within, between, and
 total variances and the fraction of missing information; a notebook compares
-pooled with complete-case OLS. Categorical-variable imputation, missing
-outcomes, and MNAR sensitivity analysis remain separate work.
+pooled with complete-case OLS. `sensitivity_multiple_imputation_ols` tests
+user-specified additive shifts to originally missing cells of one numeric
+predictor, reusing the same imputation draws across scenarios. A plot displays
+pooled coefficient intervals against the shift. This limited post-imputation
+check does not identify the missingness mechanism. Categorical-variable
+imputation, missing outcomes, and joint MNAR modeling remain separate work.
 
 The repository currently uses scikit-learn 1.6.1, for which
 `IterativeImputer` needs the experimental import. The builder handles this
@@ -31,6 +35,7 @@ Provide a complete, leakage-safe **missing data** toolkit in `estatecnica.tabula
 2. **Non-Imputation & Structural Handling** (complete-case analysis impact reports, missingness indicator flags, and explicitly documenting/routing to missing-native models like `HistGradientBoosting`).
 3. **Simple & Model-Based Imputation Pipelines** (mean/median/mode, group-stratified, KNN, and Iterative/MICE regression imputation—all `BaseEstimator` / `TransformerMixin` compliant for CV).
 4. **Inferential Multiple Imputation (Rubin's Rules)** so regression/statistical CIs are not artificially narrowed by single deterministic imputation.
+5. **Missing-Data Sensitivity Checks** to show how inferential conclusions respond to plausible shifts in missing predictor values.
 
 ---
 
@@ -87,6 +92,7 @@ Provide a complete, leakage-safe **missing data** toolkit in `estatecnica.tabula
   - `make_tabular_imputer(numeric_cols, categorical_cols=(), numeric_strategy="median", categorical_strategy="most_frequent", add_indicator=False) -> ColumnTransformer`.
 - **Inferential Multiple Imputation**:
   - `pool_multiple_imputation_ols(X, y, n_imputations=20, max_iter=10, random_state=42) -> PooledOlsResult` (implemented in `multiple_imputation.py`): runs `IterativeImputer(sample_posterior=True)` with distinct seeds, fits OLS per dataset, and pools estimates, total variance $T = \bar{U} + (1 + 1/m)B$, degrees of freedom (Barnard–Rubin), and FMI (Fraction of Missing Information).
+  - `sensitivity_multiple_imputation_ols(X, y, column, deltas, ...) -> OlsSensitivityResult` (implemented): includes zero as the baseline, adds each delta in original predictor units to only the originally missing cells in `column`, fits OLS and pools estimates across the same imputation draws, and returns per-scenario coefficient and audit tables. Deltas require domain justification; the output does not estimate an MNAR mechanism.
 
 ---
 
@@ -96,6 +102,7 @@ Provide a complete, leakage-safe **missing data** toolkit in `estatecnica.tabula
 - `plot_missing_summary(summary: pd.DataFrame, ax=None, show=True)`: bar chart of missing % per column.
 - `plot_missing_matrix(X: pd.DataFrame, max_rows=200, ax=None, show=True)`: binary missingness heatmap across rows and columns.
 - `plot_missing_correlation(corr: pd.DataFrame, ax=None, show=True)`: co-missingness correlation heatmap.
+- `plot_ols_sensitivity(result, term, ax=None, show=True)` (implemented): pooled estimate and interval across predictor shifts, with zero-effect and zero-shift references.
 
 #### [MODIFY] [__init__.py](../../src/estatecnica/tabular/__init__.py)
 - Export `CompleteCaseResult`, `PooledOlsResult`, `missing_summary`, `missing_correlation`, `complete_case_report`, `missingness_associations` (implemented), `add_missing_indicators`, `GroupImputer`, `make_simple_imputer`, `make_knn_imputer`, `make_iterative_imputer`, `make_tabular_imputer`, `pool_multiple_imputation_ols`.
@@ -112,7 +119,9 @@ Provide a complete, leakage-safe **missing data** toolkit in `estatecnica.tabula
 
 ```bash
 uv run python -m unittest tests.tabular.test_missing -v
+uv run python -m unittest tests.tabular.test_multiple_imputation -v
 uv run python -m unittest tests.tabular.test_plotting -v
 uv run python -m unittest discover -s tests -v
 uv run jupyter nbconvert --to notebook --execute --inplace notebooks/showcase/tabular/missing_data_workflow.ipynb
+uv run jupyter nbconvert --to notebook --execute --inplace notebooks/showcase/tabular/missing_data_sensitivity.ipynb
 ```

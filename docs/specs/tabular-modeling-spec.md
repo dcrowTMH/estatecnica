@@ -241,6 +241,22 @@ MAR or rule out MNAR. Use it for inference on analysis rows, while predictive
 imputation remains inside train-fitted validation pipelines. See the
 [multiple-imputation notebook](../../notebooks/showcase/tabular/multiple_imputation_ols.ipynb).
 
+`sensitivity_multiple_imputation_ols(X, y, column, deltas)` tests how pooled
+OLS conclusions change if the missing values of one numeric predictor are
+systematically above or below their baseline imputations. Deltas are additive
+in that predictor's original units; the function includes zero automatically,
+uses the same stochastic imputation draws for each scenario, and changes only
+cells that were missing in the supplied `column`. Other incomplete predictors
+keep their baseline imputations. `OlsSensitivityResult.coefficients` contains
+one pooled row per delta and term, while `per_imputation` provides an audit
+trail. `plot_ols_sensitivity(result, term)` draws estimates and intervals
+against delta; a crossing of zero can be inspected as a potential tipping
+point. Choose plausible deltas from domain knowledge before interpreting the
+results. This post-imputation shift is a limited, one-predictor sensitivity
+check, not a fitted MNAR mechanism or a general joint pattern-mixture model.
+The outcome must still be complete. See the
+[sensitivity notebook](../../notebooks/showcase/tabular/missing_data_sensitivity.ipynb).
+
 ## Feature Transformation and PCA
 
 `skewness_report` describes numeric columns without automatically selecting a
