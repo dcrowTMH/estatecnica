@@ -53,6 +53,8 @@ from .multiple_imputation import (OlsSensitivityResult, PooledCategoricalOlsResu
                                   pool_mixed_imputation_ols,
                                   pool_multiple_imputation_ols,
                                   sensitivity_multiple_imputation_ols)
+from .multicategorical_imputation import (PooledMultiCategoricalOlsResult,
+                                          pool_multicategorical_imputation_ols)
 from .outliers import (
     ESDResult,
     GrubbsResult,
@@ -122,6 +124,7 @@ __all__ = [
     "PCASummaryResult",
     "PooledCategoricalOlsResult",
     "PooledMixedOlsResult",
+    "PooledMultiCategoricalOlsResult",
     "PooledOlsResult",
     "RegressionSplit",
     "RegularizationPathResult",
@@ -222,6 +225,7 @@ __all__ = [
     "pool_multiple_imputation_ols",
     "pool_categorical_imputation_ols",
     "pool_mixed_imputation_ols",
+    "pool_multicategorical_imputation_ols",
     "sensitivity_multiple_imputation_ols",
     "predict_count_mean",
     "regression_metrics",

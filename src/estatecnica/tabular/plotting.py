@@ -26,13 +26,14 @@ from .feature_selection import RegularizationPathResult
 from .glm import GlmSummaryResult, NegativeBinomialSummaryResult
 from .multiple_imputation import (OlsSensitivityResult, PooledMixedOlsResult,
                                   PooledOlsResult)
+from .multicategorical_imputation import PooledMultiCategoricalOlsResult
 
 
-def plot_mixed_imputation_trace(result: PooledMixedOlsResult, variable: str,
+def plot_mixed_imputation_trace(result, variable: str,
                                 statistic="mean", ax=None, show=True) -> Axes:
     """Plot a per-cycle imputed-value summary for each independent chain."""
-    if not isinstance(result, PooledMixedOlsResult):
-        raise ValueError("result must be a PooledMixedOlsResult")
+    if not isinstance(result, (PooledMixedOlsResult, PooledMultiCategoricalOlsResult)):
+        raise ValueError("result must be a mixed or multicategorical pooled OLS result")
     trace = result.chain_trace
     selected = trace.loc[(trace["variable"] == variable) &
                          (trace["statistic"] == statistic)]
