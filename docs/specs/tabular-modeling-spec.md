@@ -277,18 +277,26 @@ not an overall test of a multi-level factor. See the
 
 `pool_mixed_imputation_ols(X, y, categorical_column, reference=None)`
 handles one incomplete categorical predictor together with one or more
-incomplete numeric predictors. It starts independent chains with observed
-numeric medians and the observed categorical mode. In each cycle, it draws
-missing numeric values from Bayesian-ridge posterior predictive distributions
+incomplete numeric predictors. Each chain starts with independent random
+samples of observed numeric and categorical values in missing cells. In each
+cycle, it draws missing numeric values from Bayesian-ridge posterior predictive
+distributions
 conditional on the current other predictors, category indicators, and the
 complete outcome. It then fits a multinomial logit on observed category rows,
 draws its parameters from an asymptotic normal approximation, and samples the
 missing categories. After `n_cycles` (default 5), each completed dataset is
 fit with the same OLS dummy coding and pooled by Rubin's rules. The result
 reports imputed category counts and means of imputed numeric values per draw.
-This is an approximate fully conditional workflow; increase `n_cycles` and
-inspect stability when conclusions matter. It does not diagnose convergence,
-support multiple incomplete categorical columns, or impute missing outcomes.
+`chain_trace` records the mean and population standard deviation of imputed
+numeric cells and the proportion of each imputed category at initialization
+(cycle 0) and after every cycle for each chain. Use
+`plot_mixed_imputation_trace(result, variable, statistic="mean")` for numeric
+traces, or `statistic="proportion"` with a variable such as `"group[B]"` for
+categorical traces. Look for drift or chains that remain separated, and rerun
+with more cycles when needed. A trace plot cannot prove convergence. This is
+an approximate fully conditional workflow. It does not automatically certify
+convergence, support multiple incomplete categorical columns, or impute
+missing outcomes.
 As with the other pooled helpers, use it for inference on analysis rows rather
 than predictive cross-validation. See the
 [mixed-imputation notebook](../../notebooks/showcase/tabular/mixed_imputation_ols.ipynb).
