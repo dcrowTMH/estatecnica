@@ -1,7 +1,7 @@
 # Missing Data Diagnostics, Non-Imputation & Imputation Plan
 
 Date: 2026-12-19
-Status: Prediction diagnostics, imputers, numeric and multi-categorical mixed-type OLS pooling with chain traces, plus one-predictor delta sensitivity implemented; broader missing-data workflows remain planned
+Status: Prediction diagnostics, imputers, numeric and multi-categorical OLS pooling with chain traces and D1 factor tests, plus one-predictor delta sensitivity implemented; broader missing-data workflows remain planned
 Target Domain: `estatecnica.tabular` (`missing.py`, `multiple_imputation.py`) & `estatecnica.time_series` (temporal gap helper)
 
 ## Implementation Progress
@@ -32,9 +32,12 @@ deviation and category proportions for trace plots. These plots help inspect
 drift and mixing but do not establish chain convergence.
 `pool_multicategorical_imputation_ols` extends the chained approach to two
 or more incomplete categorical columns, with optional incomplete numeric
-predictors, fixed reference categories, and per-column audits. Missing
-outcomes, ordinal-specific models, joint categorical-factor tests, and joint
-MNAR modeling remain separate work.
+predictors, fixed reference categories, and per-column audits. Pooled OLS
+results now retain full per-imputation coefficient covariance matrices;
+`test_pooled_categorical_factor` uses a D1 joint Wald approximation to test
+all nonreference dummies of a factor together. Missing outcomes,
+ordinal-specific imputation models, and joint MNAR modeling remain separate
+work.
 
 The repository currently uses scikit-learn 1.6.1, for which
 `IterativeImputer` needs the experimental import. The builder handles this
@@ -108,7 +111,8 @@ Provide a complete, leakage-safe **missing data** toolkit in `estatecnica.tabula
   - `sensitivity_multiple_imputation_ols(X, y, column, deltas, ...) -> OlsSensitivityResult` (implemented): includes zero as the baseline, adds each delta in original predictor units to only the originally missing cells in `column`, fits OLS and pools estimates across the same imputation draws, and returns per-scenario coefficient and audit tables. Deltas require domain justification; the output does not estimate an MNAR mechanism.
   - `pool_categorical_imputation_ols(X, y, categorical_column, reference=None, ...) -> PooledCategoricalOlsResult` (implemented): fits a multinomial logit to observed category values using the complete outcome and complete numeric predictors; draws parameters from an asymptotic normal approximation, samples missing categories, uses a fixed reference level for OLS dummy terms, and pools termwise inference. Per-imputation level counts provide an audit. This does not provide a joint factor test or handle multiple incomplete columns.
   - `pool_mixed_imputation_ols(X, y, categorical_column, n_cycles=5, ...) -> PooledMixedOlsResult` (implemented): independent approximate fully conditional chains update incomplete numeric columns using Bayesian-ridge posterior predictive draws and one incomplete categorical column using multinomial-logit parameter and category draws. The complete outcome conditions both models. The result pools OLS terms and audits category counts, numeric imputed means, and per-cycle trace summaries. Visual trace inspection is available; automated convergence certification, missing outcomes, and joint factor tests remain outside this helper.
-  - `pool_multicategorical_imputation_ols(X, y, categorical_columns, references=None, ...) -> PooledMultiCategoricalOlsResult` (implemented): chains two or more incomplete categorical predictors using separate multinomial-logit models that condition on the current values of other predictors and the complete outcome. Optional incomplete numeric columns use Bayesian-ridge draws. Stable reference levels, imputed category counts per column, and chain traces support audit. Sparse levels can make conditional models unidentifiable; missing outcomes and joint factor tests are not included.
+  - `pool_multicategorical_imputation_ols(X, y, categorical_columns, references=None, ...) -> PooledMultiCategoricalOlsResult` (implemented): chains two or more incomplete categorical predictors using separate multinomial-logit models that condition on the current values of other predictors and the complete outcome. Optional incomplete numeric columns use Bayesian-ridge draws. Stable reference levels, imputed category counts per column, and chain traces support audit. Sparse levels can make conditional models unidentifiable; missing outcomes remain outside this helper.
+  - `pooled_ols_wald_test(result, terms)` and `test_pooled_categorical_factor(result, column)` (implemented): retain aligned full OLS coefficient covariance matrices per imputation and apply the D1 pooled multiparameter Wald approximation. The factor helper tests all nonreference dummy terms together, returning F, degrees of freedom, p-value, and relative variance increase. This is a large-sample approximation and requires positive-definite within covariance.
 
 ---
 
@@ -137,6 +141,7 @@ Provide a complete, leakage-safe **missing data** toolkit in `estatecnica.tabula
 ```bash
 uv run python -m unittest tests.tabular.test_missing -v
 uv run python -m unittest tests.tabular.test_multiple_imputation -v
+uv run python -m unittest tests.tabular.test_pooled_tests -v
 uv run python -m unittest tests.tabular.test_plotting -v
 uv run python -m unittest discover -s tests -v
 uv run jupyter nbconvert --to notebook --execute --inplace notebooks/showcase/tabular/missing_data_workflow.ipynb

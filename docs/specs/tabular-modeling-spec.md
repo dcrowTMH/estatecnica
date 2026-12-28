@@ -271,8 +271,8 @@ reference is the first sorted observed level; pass `reference` to set it
 explicitly. Adequate observations in each level, model convergence, and a
 plausible conditional model are needed. The helper does not impute multiple
 incomplete categorical columns, missing numeric predictors, or missing
-outcomes. Pooled intervals are for individual dummy coefficients; they are
-not an overall test of a multi-level factor. See the
+outcomes. Pooled intervals are for individual dummy coefficients; use the
+factor test below for an overall test. See the
 [categorical-imputation notebook](../../notebooks/showcase/tabular/categorical_imputation_ols.ipynb).
 
 `pool_mixed_imputation_ols(X, y, categorical_column, reference=None)`
@@ -315,9 +315,23 @@ numeric imputed means, and per-cycle traces. Both
 Sparse categories or near-perfect prediction may prevent a multinomial model
 from fitting; the function raises a column-specific error. Trace plots support
 visual stability checks but cannot prove convergence. Missing outcomes,
-ordinal-specific models, and joint tests of whole categorical factors remain
-outside this API. See the
+ordinal-specific models, and joint tests within the builder remain
+outside this API; use the separate pooled test below. See the
 [multicategorical notebook](../../notebooks/showcase/tabular/multicategorical_imputation_ols.ipynb).
+
+All pooled OLS results retain `per_imputation_covariance`, a tuple of full
+coefficient covariance matrices in imputation order. `fit_ols_summary` also
+returns the fitted covariance matrix. `pooled_ols_wald_test(result, terms)`
+uses the D1 pooled Wald approximation to jointly test that the chosen
+coefficients are zero. `test_pooled_categorical_factor(result, column)`
+selects every nonreference dummy for one categorical column. For example,
+with `tier` levels low, mid, and high, it tests the mid and high coefficients
+together against zero, not each one separately. `PooledWaldResult` reports
+the F statistic, numerator and denominator degrees of freedom, p-value,
+and relative increase in variance due to missingness. The D1 test uses a
+large-sample F approximation; sparse levels, singular covariance, or an
+unstable imputation model can invalidate it. It does not replace checks of
+imputation-model adequacy or provide causal interpretation.
 
 ## Feature Transformation and PCA
 
