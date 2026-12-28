@@ -27,6 +27,33 @@ from .glm import GlmSummaryResult, NegativeBinomialSummaryResult
 from .multiple_imputation import (OlsSensitivityResult, PooledMixedOlsResult,
                                   PooledOlsResult)
 from .multicategorical_imputation import PooledMultiCategoricalOlsResult
+from .missing_outcome import OutcomeSensitivityResult
+
+
+def plot_outcome_sensitivity(result: OutcomeSensitivityResult, term: str,
+                             ax=None, show=True) -> Axes:
+    """Plot pooled coefficient intervals across shifts to imputed outcomes."""
+    if not isinstance(result, OutcomeSensitivityResult):
+        raise ValueError("result must be an OutcomeSensitivityResult")
+    if not isinstance(term, str) or term not in result.coefficients["term"].values:
+        raise ValueError("term must name a coefficient in the sensitivity result")
+    selected = result.coefficients.loc[result.coefficients["term"] == term]
+    delta = selected["delta"].to_numpy(dtype=float)
+    estimate = selected["estimate"].to_numpy(dtype=float)
+    lower = selected["ci_lower"].to_numpy(dtype=float)
+    upper = selected["ci_upper"].to_numpy(dtype=float)
+    if ax is None:
+        _, ax = plt.subplots()
+    ax.plot(delta, estimate, marker="o", label="Pooled estimate")
+    ax.fill_between(delta, lower, upper, alpha=0.2, label="Confidence interval")
+    ax.axhline(0, color="black", linestyle="--")
+    ax.axvline(0, color="gray", linestyle=":")
+    ax.set(xlabel="Shift to imputed outcome (outcome units)",
+           ylabel=f"OLS coefficient: {term}")
+    ax.legend()
+    if show:
+        plt.show()
+    return ax
 
 
 def plot_mixed_imputation_trace(result, variable: str,

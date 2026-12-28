@@ -55,6 +55,9 @@ from .multiple_imputation import (OlsSensitivityResult, PooledCategoricalOlsResu
                                   sensitivity_multiple_imputation_ols)
 from .multicategorical_imputation import (PooledMultiCategoricalOlsResult,
                                           pool_multicategorical_imputation_ols)
+from .missing_outcome import (OutcomeSensitivityResult, PooledOutcomeOlsResult,
+                              pool_missing_outcome_ols,
+                              sensitivity_missing_outcome_ols)
 from .pooled_tests import (PooledWaldResult, pooled_ols_wald_test,
                            test_pooled_categorical_factor)
 from .outliers import (
@@ -75,7 +78,8 @@ from .plotting import (plot_bootstrap_distribution, plot_coefficient_intervals,
                        plot_missing_summary, plot_mixed_imputation_trace,
                        plot_pca_biplot,
                        plot_pca_variance, plot_predicted_vs_actual,
-                       plot_ols_sensitivity, plot_pooled_ols_intervals,
+                       plot_ols_sensitivity, plot_outcome_sensitivity,
+                       plot_pooled_ols_intervals,
                        plot_regression_diagnostics, plot_regularization_path,
                        plot_transform_comparison, plot_tree_depth_scores)
 from .regression import (OlsSummaryResult, fit_ols_summary,
@@ -123,11 +127,13 @@ __all__ = [
     "OutlierClipper",
     "OlsSummaryResult",
     "OlsSensitivityResult",
+    "OutcomeSensitivityResult",
     "PCASummaryResult",
     "PooledCategoricalOlsResult",
     "PooledMixedOlsResult",
     "PooledMultiCategoricalOlsResult",
     "PooledOlsResult",
+    "PooledOutcomeOlsResult",
     "PooledWaldResult",
     "RegressionSplit",
     "RegularizationPathResult",
@@ -220,6 +226,7 @@ __all__ = [
     "plot_pca_variance",
     "plot_predicted_vs_actual",
     "plot_ols_sensitivity",
+    "plot_outcome_sensitivity",
     "plot_pooled_ols_intervals",
     "plot_regression_diagnostics",
     "plot_regularization_path",
@@ -228,9 +235,11 @@ __all__ = [
     "pool_multiple_imputation_ols",
     "pool_categorical_imputation_ols",
     "pool_mixed_imputation_ols",
+    "pool_missing_outcome_ols",
     "pool_multicategorical_imputation_ols",
     "pooled_ols_wald_test",
     "sensitivity_multiple_imputation_ols",
+    "sensitivity_missing_outcome_ols",
     "test_pooled_categorical_factor",
     "predict_count_mean",
     "regression_metrics",
