@@ -23,6 +23,7 @@ class PooledOlsResult:
     n_imputations: int
     n_observations: int
     missing_counts: pd.Series
+    per_imputation_covariance: tuple
 
 
 @dataclass(frozen=True)
@@ -201,7 +202,7 @@ def pool_multiple_imputation_ols(X: pd.DataFrame, y: pd.Series,
     values, target, n_parameters = _validate_ols_imputation_inputs(
         X, y, n_imputations, max_iter, random_state, add_intercept, alpha)
     numeric_y = pd.Series(target, index=y.index, name=y.name)
-    estimates, variances, rows = [], [], []
+    estimates, variances, rows, covariances = [], [], [], []
     terms = None
     for number, imputed_X in enumerate(_completed_predictors(
             X, values, target, n_imputations, max_iter, random_state), start=1):
@@ -212,6 +213,7 @@ def pool_multiple_imputation_ols(X: pd.DataFrame, y: pd.Series,
             terms = coefficients.index
         estimates.append(coefficients.loc[terms, "estimate"].to_numpy(dtype=float))
         variances.append(coefficients.loc[terms, "std_error"].to_numpy(dtype=float)**2)
+        covariances.append(fit.covariance.loc[terms, terms].copy())
         rows.extend({"imputation": number, "term": term,
                      "estimate": float(coefficients.loc[term, "estimate"]),
                      "within_variance": float(coefficients.loc[term, "std_error"]**2)}
@@ -223,6 +225,7 @@ def pool_multiple_imputation_ols(X: pd.DataFrame, y: pd.Series,
         per_imputation=pd.DataFrame(rows),
         n_imputations=n_imputations, n_observations=len(y),
         missing_counts=X.isna().sum().rename("missing_count"),
+        per_imputation_covariance=tuple(covariances),
     )
 
 
@@ -363,7 +366,7 @@ def pool_categorical_imputation_ols(
     parameters, covariance = _fit_multinomial_imputer(codes, predictors, ~missing)
 
     rng = np.random.default_rng(random_state)
-    estimates, variances, rows, count_rows = [], [], [], []
+    estimates, variances, rows, count_rows, covariances = [], [], [], [], []
     terms = None
     for number in range(1, n_imputations + 1):
         sampled = _sample_multinomial_codes(parameters, covariance,
@@ -382,6 +385,7 @@ def pool_categorical_imputation_ols(
             terms = coefficients.index
         estimates.append(coefficients.loc[terms, "estimate"].to_numpy(dtype=float))
         variances.append(coefficients.loc[terms, "std_error"].to_numpy(dtype=float)**2)
+        covariances.append(fit.covariance.loc[terms, terms].copy())
         rows.extend({"imputation": number, "term": term,
                      "estimate": float(coefficients.loc[term, "estimate"]),
                      "within_variance": float(coefficients.loc[term, "std_error"]**2)}
@@ -392,6 +396,7 @@ def pool_categorical_imputation_ols(
         coefficients=pooled, per_imputation=pd.DataFrame(rows),
         n_imputations=n_imputations, n_observations=len(y),
         missing_counts=X.isna().sum().rename("missing_count"),
+        per_imputation_covariance=tuple(covariances),
         categorical_column=categorical_column, levels=levels, reference=reference,
         imputed_counts=pd.DataFrame(count_rows))
 
@@ -469,6 +474,7 @@ def pool_mixed_imputation_ols(
     original_codes = pd.Categorical(category, categories=levels).codes
     seeds = np.random.SeedSequence(random_state).spawn(n_imputations)
     estimates, variances, rows, count_rows, mean_rows, trace_rows = [], [], [], [], [], []
+    covariances = []
     terms = None
     numeric_y = pd.Series(target, index=y.index)
 
@@ -553,6 +559,7 @@ def pool_mixed_imputation_ols(
             terms = coefficients.index
         estimates.append(coefficients.loc[terms, "estimate"].to_numpy(dtype=float))
         variances.append(coefficients.loc[terms, "std_error"].to_numpy(dtype=float)**2)
+        covariances.append(fit.covariance.loc[terms, terms].copy())
         rows.extend({"imputation": number, "term": term,
                      "estimate": float(coefficients.loc[term, "estimate"]),
                      "within_variance": float(coefficients.loc[term, "std_error"]**2)}
@@ -563,6 +570,7 @@ def pool_mixed_imputation_ols(
         coefficients=pooled, per_imputation=pd.DataFrame(rows),
         n_imputations=n_imputations, n_observations=len(y),
         missing_counts=X.isna().sum().rename("missing_count"),
+        per_imputation_covariance=tuple(covariances),
         categorical_column=categorical_column, levels=levels, reference=reference,
         imputed_counts=pd.DataFrame(count_rows), n_cycles=n_cycles,
         numeric_imputed_means=pd.DataFrame(mean_rows),

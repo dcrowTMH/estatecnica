@@ -55,6 +55,8 @@ from .multiple_imputation import (OlsSensitivityResult, PooledCategoricalOlsResu
                                   sensitivity_multiple_imputation_ols)
 from .multicategorical_imputation import (PooledMultiCategoricalOlsResult,
                                           pool_multicategorical_imputation_ols)
+from .pooled_tests import (PooledWaldResult, pooled_ols_wald_test,
+                           test_pooled_categorical_factor)
 from .outliers import (
     ESDResult,
     GrubbsResult,
@@ -126,6 +128,7 @@ __all__ = [
     "PooledMixedOlsResult",
     "PooledMultiCategoricalOlsResult",
     "PooledOlsResult",
+    "PooledWaldResult",
     "RegressionSplit",
     "RegularizationPathResult",
     "ScaledKNNImputer",
@@ -226,7 +229,9 @@ __all__ = [
     "pool_categorical_imputation_ols",
     "pool_mixed_imputation_ols",
     "pool_multicategorical_imputation_ols",
+    "pooled_ols_wald_test",
     "sensitivity_multiple_imputation_ols",
+    "test_pooled_categorical_factor",
     "predict_count_mean",
     "regression_metrics",
     "regularization_path_scores",

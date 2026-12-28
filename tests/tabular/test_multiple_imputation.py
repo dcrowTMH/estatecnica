@@ -15,6 +15,8 @@ from estatecnica.tabular import (fit_ols_summary, plot_mixed_imputation_trace,
                                  pool_categorical_imputation_ols,
                                  pool_mixed_imputation_ols,
                                  pool_multiple_imputation_ols,
+                                 pooled_ols_wald_test,
+                                 test_pooled_categorical_factor,
                                  sensitivity_multiple_imputation_ols)
 from estatecnica.tabular.multiple_imputation import _pool_ols_coefficients
 
@@ -50,6 +52,8 @@ class MultipleImputationTests(unittest.TestCase):
         self.assertEqual(pooled.n_observations, n)
         self.assertEqual(pooled.missing_counts.loc["x"], 32)
         self.assertEqual(len(pooled.per_imputation), 15)
+        self.assertEqual(len(pooled.per_imputation_covariance), 5)
+        self.assertEqual(pooled_ols_wald_test(pooled, ["x", "z"]).df_num, 2)
         self.assertAlmostEqual(pooled.coefficients.loc["x", "estimate"], 1.5, delta=0.35)
         self.assertGreater(pooled.coefficients.loc["x", "between_variance"], 0)
         self.assertGreater(pooled.coefficients.loc["x", "total_variance"],
@@ -234,6 +238,7 @@ class MultipleImputationTests(unittest.TestCase):
         self.assertTrue(X.equals(original))
         self.assertEqual(result.coefficients.index.tolist(),
                          ["const", "x", "z", "group[B]", "group[C]"])
+        self.assertEqual(test_pooled_categorical_factor(result, "group").df_num, 2)
         self.assertEqual(result.missing_counts.to_dict(),
                          {"x": 34, "z": 25, "group": 30})
         self.assertTrue((result.imputed_counts.groupby("imputation")

@@ -113,7 +113,7 @@ def pool_multicategorical_imputation_ols(
          X, y, categorical_columns, references, n_imputations, n_cycles,
          random_state, alpha)
     seeds = np.random.SeedSequence(random_state).spawn(n_imputations)
-    estimates, variances, rows = [], [], []
+    estimates, variances, rows, covariances = [], [], [], []
     count_rows, mean_rows, trace_rows = [], [], []
     terms = None
     numeric_y = pd.Series(target, index=y.index)
@@ -211,6 +211,7 @@ def pool_multicategorical_imputation_ols(
             terms = coefficients.index
         estimates.append(coefficients.loc[terms, "estimate"].to_numpy(dtype=float))
         variances.append(coefficients.loc[terms, "std_error"].to_numpy(dtype=float)**2)
+        covariances.append(fit.covariance.loc[terms, terms].copy())
         rows.extend({"imputation": number, "term": term,
                      "estimate": float(coefficients.loc[term, "estimate"]),
                      "within_variance": float(coefficients.loc[term, "std_error"]**2)}
@@ -221,6 +222,7 @@ def pool_multicategorical_imputation_ols(
         coefficients=pooled, per_imputation=pd.DataFrame(rows),
         n_imputations=n_imputations, n_observations=len(y),
         missing_counts=X.isna().sum().rename("missing_count"),
+        per_imputation_covariance=tuple(covariances),
         categorical_columns=columns, levels=levels, references=references,
         imputed_counts=pd.DataFrame(count_rows),
         numeric_imputed_means=pd.DataFrame(

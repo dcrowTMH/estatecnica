@@ -32,6 +32,7 @@ class OlsSummaryResult:
     residual_std_error: float = float("nan")
     cov_type: str = "nonrobust"
     df_resid: float = float("nan")
+    covariance: Optional[pd.DataFrame] = None
 
 
 def make_linear_regression(fit_intercept=True, scale=True) -> Pipeline:
@@ -103,6 +104,7 @@ def fit_ols_summary(X: pd.DataFrame, y: pd.Series, add_intercept=True,
         float(fitted.fvalue) if fitted.fvalue is not None else float("nan"),
         float(fitted.f_pvalue) if fitted.f_pvalue is not None else float("nan"),
         float(np.sqrt(fitted.mse_resid)), cov_type, float(fitted.df_resid),
+        fitted.cov_params().loc[coefficients.index, coefficients.index].copy(),
     )
 
 

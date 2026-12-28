@@ -13,6 +13,9 @@ class RegressionTests(unittest.TestCase):
         summary = fit_ols_summary(X, y)
         self.assertAlmostEqual(summary.coefficients.loc["x", "estimate"], 2)
         self.assertAlmostEqual(summary.adjusted_r_squared, 1)
+        self.assertEqual(summary.covariance.index.tolist(), ["const", "x"])
+        np.testing.assert_allclose(np.diag(summary.covariance),
+                                   summary.coefficients.std_error.to_numpy()**2)
         metrics = regression_metrics([0., 2., 4.], [1., 2., 3.])
         self.assertTrue(np.isnan(metrics["mape"]))
         self.assertNotIn("adjusted_r_squared", metrics)
