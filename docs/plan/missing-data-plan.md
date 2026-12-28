@@ -1,7 +1,7 @@
 # Missing Data Diagnostics, Non-Imputation & Imputation Plan
 
 Date: 2026-12-19
-Status: Prediction diagnostics, imputers, numeric and multi-categorical OLS pooling with chain traces and D1 factor tests, plus one-predictor delta sensitivity implemented; broader missing-data workflows remain planned
+Status: Prediction diagnostics, numeric and multi-categorical OLS pooling, D1 factor tests, numeric missing-outcome policies, and one-outcome delta sensitivity implemented; broader workflows remain planned
 Target Domain: `estatecnica.tabular` (`missing.py`, `multiple_imputation.py`) & `estatecnica.time_series` (temporal gap helper)
 
 ## Implementation Progress
@@ -35,9 +35,17 @@ or more incomplete categorical columns, with optional incomplete numeric
 predictors, fixed reference categories, and per-column audits. Pooled OLS
 results now retain full per-imputation coefficient covariance matrices;
 `test_pooled_categorical_factor` uses a D1 joint Wald approximation to test
-all nonreference dummies of a factor together. Missing outcomes,
-ordinal-specific imputation models, and joint MNAR modeling remain separate
-work.
+all nonreference dummies of a factor together.
+`pool_missing_outcome_ols` now supports incomplete continuous outcomes and
+optionally incomplete numeric predictors, with complete numeric auxiliary
+columns for imputation. Its required analysis policy either fits all
+completed rows or removes originally missing-outcome rows from each OLS fit.
+`sensitivity_missing_outcome_ols` now shifts only imputed continuous outcomes
+across user-specified scenarios while reusing the same completed datasets;
+the plot shows pooled coefficient intervals against the shift. This probes
+assumptions and cannot identify the missingness mechanism.
+Categorical predictors with missing outcomes, ordinal-specific imputation
+models, and joint MNAR modeling remain separate work.
 
 The repository currently uses scikit-learn 1.6.1, for which
 `IterativeImputer` needs the experimental import. The builder handles this
@@ -113,6 +121,8 @@ Provide a complete, leakage-safe **missing data** toolkit in `estatecnica.tabula
   - `pool_mixed_imputation_ols(X, y, categorical_column, n_cycles=5, ...) -> PooledMixedOlsResult` (implemented): independent approximate fully conditional chains update incomplete numeric columns using Bayesian-ridge posterior predictive draws and one incomplete categorical column using multinomial-logit parameter and category draws. The complete outcome conditions both models. The result pools OLS terms and audits category counts, numeric imputed means, and per-cycle trace summaries. Visual trace inspection is available; automated convergence certification, missing outcomes, and joint factor tests remain outside this helper.
   - `pool_multicategorical_imputation_ols(X, y, categorical_columns, references=None, ...) -> PooledMultiCategoricalOlsResult` (implemented): chains two or more incomplete categorical predictors using separate multinomial-logit models that condition on the current values of other predictors and the complete outcome. Optional incomplete numeric columns use Bayesian-ridge draws. Stable reference levels, imputed category counts per column, and chain traces support audit. Sparse levels can make conditional models unidentifiable; missing outcomes remain outside this helper.
   - `pooled_ols_wald_test(result, terms)` and `test_pooled_categorical_factor(result, column)` (implemented): retain aligned full OLS coefficient covariance matrices per imputation and apply the D1 pooled multiparameter Wald approximation. The factor helper tests all nonreference dummy terms together, returning F, degrees of freedom, p-value, and relative variance increase. This is a large-sample approximation and requires positive-definite within covariance.
+  - `pool_missing_outcome_ols(X, y, analysis=..., auxiliary=None, ...) -> PooledOutcomeOlsResult` (implemented): jointly imputes missing continuous outcome and numeric predictor values, optionally using complete auxiliary columns excluded from the OLS model. The caller explicitly chooses `include_imputed` for all completed rows or `observed_only` for multiple imputation then deletion. Outcome missingness, analyzed row count, and per-draw imputed-outcome summaries are audited; the choice depends on the inference goal and auxiliary information.
+  - `sensitivity_missing_outcome_ols(X, y, deltas, auxiliary=None, ...) -> OutcomeSensitivityResult` (implemented): adds fixed deltas in outcome units to only originally missing outcome cells after each stochastic imputation, reuses the same draws across scenarios, and pools all-row OLS. The zero-shift scenario matches `pool_missing_outcome_ols(..., analysis="include_imputed")` with the same settings. This is an assumption check, not an MNAR estimator.
 
 ---
 
@@ -123,6 +133,7 @@ Provide a complete, leakage-safe **missing data** toolkit in `estatecnica.tabula
 - `plot_missing_matrix(X: pd.DataFrame, max_rows=200, ax=None, show=True)`: binary missingness heatmap across rows and columns.
 - `plot_missing_correlation(corr: pd.DataFrame, ax=None, show=True)`: co-missingness correlation heatmap.
 - `plot_ols_sensitivity(result, term, ax=None, show=True)` (implemented): pooled estimate and interval across predictor shifts, with zero-effect and zero-shift references.
+- `plot_outcome_sensitivity(result, term, ax=None, show=True)` (implemented): pooled coefficient and interval across shifts to imputed continuous outcomes.
 - `plot_mixed_imputation_trace(result, variable, statistic="mean", ax=None, show=True)` (implemented): per-chain cycle traces for numeric imputed mean or standard deviation and categorical imputed proportions.
 
 #### [MODIFY] [__init__.py](../../src/estatecnica/tabular/__init__.py)
@@ -142,6 +153,7 @@ Provide a complete, leakage-safe **missing data** toolkit in `estatecnica.tabula
 uv run python -m unittest tests.tabular.test_missing -v
 uv run python -m unittest tests.tabular.test_multiple_imputation -v
 uv run python -m unittest tests.tabular.test_pooled_tests -v
+uv run python -m unittest tests.tabular.test_missing_outcome -v
 uv run python -m unittest tests.tabular.test_plotting -v
 uv run python -m unittest discover -s tests -v
 uv run jupyter nbconvert --to notebook --execute --inplace notebooks/showcase/tabular/missing_data_workflow.ipynb
@@ -149,4 +161,6 @@ uv run jupyter nbconvert --to notebook --execute --inplace notebooks/showcase/ta
 uv run jupyter nbconvert --to notebook --execute --inplace notebooks/showcase/tabular/categorical_imputation_ols.ipynb
 uv run jupyter nbconvert --to notebook --execute --inplace notebooks/showcase/tabular/mixed_imputation_ols.ipynb
 uv run jupyter nbconvert --to notebook --execute --inplace notebooks/showcase/tabular/multicategorical_imputation_ols.ipynb
+uv run jupyter nbconvert --to notebook --execute --inplace notebooks/showcase/tabular/missing_outcome_ols.ipynb
+uv run jupyter nbconvert --to notebook --execute --inplace notebooks/showcase/tabular/missing_outcome_sensitivity.ipynb
 ```

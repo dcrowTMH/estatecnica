@@ -333,6 +333,42 @@ large-sample F approximation; sparse levels, singular covariance, or an
 unstable imputation model can invalidate it. It does not replace checks of
 imputation-model adequacy or provide causal interpretation.
 
+`pool_missing_outcome_ols(X, y, analysis=..., auxiliary=None)` handles a
+continuous numeric outcome with missing values and numeric predictors that
+may also be incomplete. It jointly imputes predictors and outcome with
+stochastic chained regression. Complete numeric `auxiliary` columns enter the
+imputation model but never the OLS analysis model. The caller must choose:
+
+- `analysis="include_imputed"`: fit OLS on all rows of every completed dataset.
+- `analysis="observed_only"`: impute the outcome to help complete predictors,
+  then fit OLS only on rows whose outcome was originally observed (multiple
+  imputation then deletion, or MID).
+
+The result reports original outcome missingness, analyzed row count, the
+imputed-outcome mean and standard deviation per draw, pooled coefficients,
+and full per-imputation covariance matrices. If predictors are complete,
+`observed_only` gives the same coefficient estimates as complete-case OLS.
+With strong outcome-related auxiliary variables, excluding imputed-outcome
+rows can discard useful information; the analysis choice depends on the
+inferential goal and the missingness assumptions. Neither policy identifies
+MNAR or automatically validates the imputation model. This helper does not
+impute categorical predictors or support longitudinal outcome models. See the
+[missing-outcome notebook](../../notebooks/showcase/tabular/missing_outcome_ols.ipynb).
+
+`sensitivity_missing_outcome_ols(X, y, deltas, auxiliary=None)` repeats the
+all-row pooled OLS analysis after adding each delta only to outcome values
+that were originally missing. Deltas are in the outcome's original units;
+zero is included automatically, and all scenarios reuse identical stochastic
+imputation draws. `OutcomeSensitivityResult.coefficients` reports pooled
+estimates and intervals by delta and term, with a per-imputation audit table.
+`plot_outcome_sensitivity(result, term)` shows how one coefficient and its
+interval move across the specified shifts. Specify plausible deltas from
+domain knowledge before interpreting any crossing or tipping point. This
+post-imputation controlled shift does not estimate the true missingness
+mechanism. It always analyzes imputed-outcome rows: under the `observed_only`
+policy, a shift applied after imputation would have no direct effect on OLS.
+See the [outcome-sensitivity notebook](../../notebooks/showcase/tabular/missing_outcome_sensitivity.ipynb).
+
 ## Feature Transformation and PCA
 
 `skewness_report` describes numeric columns without automatically selecting a
